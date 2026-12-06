@@ -1,0 +1,2868 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>书架笔记 · 手机端交互演示</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --subtle: #f1f3f5;
+      --border: #e5e7eb;
+      --text: #111827;
+      --muted: #6b7280;
+      --primary: #18181b;
+      --on-primary: #ffffff;
+      --accent: #2563eb;
+      --danger: #dc2626;
+      --success: #16a34a;
+    }
+    [data-theme="dark"] {
+      --bg: #111315;
+      --surface: #181a1d;
+      --subtle: #22252a;
+      --border: #2a2e35;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --primary: #ffffff;
+      --on-primary: #111315;
+      --accent: #60a5fa;
+      --danger: #f87171;
+      --success: #4ade80;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    button { outline: none; }
+    button:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #e5e7eb;
+      color: var(--text);
+    }
+
+    /* 桌面端以居中手机壳展示，手机浏览器自动铺满 */
+    .stage {
+      min-height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .phone {
+      width: 390px;
+      height: 780px;
+      max-height: calc(100vh - 36px);
+      background: var(--bg);
+      border-radius: 34px;
+      border: 6px solid #1f2328;
+      box-shadow: 0 24px 56px -14px rgba(17, 24, 39, 0.28);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    @media (max-width: 520px) {
+      .stage { padding: 0; }
+      .phone {
+        width: 100%;
+        height: 100vh;
+        max-height: none;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+      }
+    }
+
+    .hidden { display: none !important; }
+    button, input, textarea, select { font-family: inherit; color: inherit; }
+
+    /* 个性化壁纸图层与通透玻璃态 */
+    .wallpaper-layer, .wallpaper-veil {
+      position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    }
+    .wallpaper-layer {
+      background-size: cover;
+      background-position: center;
+      transform: scale(1.04);
+      transition: filter 0.15s ease, background 0.2s ease;
+    }
+    .wallpaper-veil { transition: background 0.15s ease; }
+    #tab-shelf, #tab-schedule, #tab-todo, .bottom-nav { position: relative; z-index: 1; }
+    .phone.has-wp .appbar,
+    .phone.has-wp .wk-grid-wrap { background: transparent; }
+    .phone.has-wp .bottom-nav,
+    .phone.has-wp .wk-head {
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(12px);
+    }
+    .phone.has-wp .card,
+    .phone.has-wp .dashed-slot {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(8px);
+    }
+    .phone.has-wp .seg { background: rgba(241, 243, 245, 0.82); }
+    [data-theme="dark"] .phone.has-wp .bottom-nav,
+    [data-theme="dark"] .phone.has-wp .wk-head {
+      background: rgba(24, 26, 29, 0.84);
+    }
+    [data-theme="dark"] .phone.has-wp .card {
+      background: rgba(24, 26, 29, 0.88);
+    }
+    [data-theme="dark"] .phone.has-wp .dashed-slot {
+      background: rgba(255, 255, 255, 0.06);
+    }
+    [data-theme="dark"] .phone.has-wp .seg { background: rgba(34, 37, 42, 0.82); }
+    .wp-swatch {
+      width: 44px; height: 44px; border-radius: 12px; cursor: pointer;
+      border: 1.5px solid var(--border); position: relative;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10.5px; font-weight: 600; flex-shrink: 0; padding: 0;
+    }
+    .wp-swatch.active {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--primary);
+    }
+
+    /* 顶栏 */
+    .appbar {
+      height: 52px;
+      padding: 0 14px;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      gap: 8px;
+    }
+    .appbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .appbar-title { font-size: 19px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .appbar-sub { font-size: 11px; color: var(--muted); }
+    .appbar-count { font-size: 13px; color: var(--muted); }
+    .appbar-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .icon-btn {
+      width: 34px; height: 34px; border: none; background: transparent;
+      border-radius: 8px; cursor: pointer; display: inline-flex;
+      align-items: center; justify-content: center; font-size: 16px;
+    }
+    .icon-btn:hover { background: var(--subtle); }
+    .text-btn {
+      border: none; background: transparent; color: var(--accent);
+      font-size: 13px; font-weight: 500; padding: 6px 8px; border-radius: 8px; cursor: pointer;
+    }
+    .text-btn:hover { background: var(--subtle); }
+
+    /* 主滚动区（隐藏原生滚动条保持手机观感） */
+    .main-scroll {
+      flex: 1;
+      overflow-y: auto;
+      position: relative;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .main-scroll::-webkit-scrollbar { display: none; }
+
+    /* 底部导航栏 */
+    .bottom-nav {
+      height: 58px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      flex-shrink: 0;
+    }
+    .nav-btn {
+      flex: 1; height: 100%; border: none; background: transparent;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 2px; font-size: 11px; color: var(--muted); cursor: pointer;
+    }
+    .nav-btn.active { color: var(--text); font-weight: 600; }
+    .nav-pill { padding: 2px 14px; border-radius: 99px; font-size: 15px; }
+    .nav-btn.active .nav-pill { background: var(--subtle); }
+
+    /* 悬浮按钮 */
+    .fab {
+      position: absolute; right: 16px; bottom: 74px; z-index: 5;
+      width: 48px; height: 48px; border: none; border-radius: 14px;
+      background: var(--primary); color: var(--on-primary);
+      font-size: 24px; cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .fab.in-sub { bottom: 20px; }
+    .fab-extended {
+      width: auto; padding: 0 16px; gap: 6px; font-size: 13.5px; font-weight: 500;
+    }
+
+    /* 搜索与筛选栏 */
+    .search-wrap { padding: 2px 14px 8px; }
+    .search-input {
+      width: 100%; height: 36px; border: none; border-radius: 10px;
+      background: var(--subtle); padding: 0 12px; font-size: 13px; outline: none;
+    }
+    .filter-bar {
+      padding: 2px 14px 10px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .seg {
+      background: var(--subtle); padding: 3px; border-radius: 8px;
+      display: inline-flex; gap: 2px;
+    }
+    .seg button {
+      border: none; background: transparent; font-size: 12px;
+      padding: 4px 12px; border-radius: 6px; color: var(--muted); cursor: pointer;
+    }
+    .seg button.active {
+      background: var(--surface); color: var(--text); font-weight: 600;
+    }
+    .sort-select {
+      border: none; background: transparent; font-size: 12px;
+      color: var(--muted); outline: none; cursor: pointer;
+    }
+
+    /* 3 列书架 */
+    .shelf-grid {
+      padding: 6px 16px 88px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      column-gap: 14px;
+      row-gap: 20px;
+    }
+    .book-slot { position: relative; }
+    .book-cover {
+      aspect-ratio: 3 / 4;
+      border-radius: 3px 9px 9px 3px;
+      border: 1px solid rgba(0, 0, 0, 0.06);
+      box-shadow: 0 6px 14px -6px rgba(17, 24, 39, 0.14), 0 1px 3px rgba(17, 24, 39, 0.05);
+      display: flex; overflow: hidden; cursor: pointer;
+      user-select: none; position: relative;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .book-cover:active { transform: scale(0.97); }
+    .spine {
+      width: 8px;
+      flex-shrink: 0;
+      background: linear-gradient(to right, rgba(0,0,0,0.09), rgba(255,255,255,0.22) 45%, rgba(0,0,0,0.04));
+    }
+    .cover-inner {
+      flex: 1; padding: 10px 9px 10px 7px; display: flex; flex-direction: column; justify-content: space-between;
+      min-width: 0; position: relative;
+    }
+    .cover-top { display: flex; justify-content: space-between; align-items: center; font-size: 9.5px; opacity: 0.7; }
+    .cover-tag {
+      padding: 1.5px 6px; border-radius: 99px;
+      background: rgba(0, 0, 0, 0.05); font-weight: 500;
+    }
+    .c-slate .cover-tag { background: rgba(255, 255, 255, 0.14); }
+    .cover-title {
+      font-size: 13px; font-weight: 600; line-height: 1.32; letter-spacing: 0.01em;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .cover-desc {
+      font-size: 9.5px; opacity: 0.65; line-height: 1.32; margin-top: 3px;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .cap-title {
+      margin-top: 7px; font-size: 12.5px; font-weight: 500;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .cap-meta { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+    .book-more-dot {
+      position: absolute; top: 5px; right: 5px; width: 22px; height: 22px;
+      border: none; border-radius: 99px; background: rgba(255,255,255,0.78);
+      color: #18181b; font-size: 12px; cursor: pointer; opacity: 0;
+      display: flex; align-items: center; justify-content: center;
+      transition: opacity 0.15s ease;
+    }
+    .book-slot:hover .book-more-dot { opacity: 1; }
+    .dashed-slot {
+      aspect-ratio: 3 / 4;
+      border-radius: 3px 9px 9px 3px;
+      border: 1.3px dashed var(--border);
+      background: rgba(255, 255, 255, 0.45);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 6px; color: var(--muted); font-size: 11.5px; cursor: pointer;
+    }
+    [data-theme="dark"] .dashed-slot { background: rgba(255, 255, 255, 0.03); }
+
+    /* 7 封面柔和纸墨色系（去掉刺眼高饱和色条） */
+    .c-white { background: linear-gradient(160deg, #ffffff 0%, #f5f3ef 100%); color: #1f2328; }
+    .c-slate { background: linear-gradient(160deg, #2d3138 0%, #1f2328 100%); color: #f3f4f6; }
+    .c-blue  { background: linear-gradient(160deg, #eef4fa 0%, #e1ebf5 100%); color: #1e334a; }
+    .c-teal  { background: linear-gradient(160deg, #ebf5f2 0%, #dcece7 100%); color: #193830; }
+    .c-amber { background: linear-gradient(160deg, #f9f2e7 0%, #f1e6d4 100%); color: #46321c; }
+    .c-rose  { background: linear-gradient(160deg, #f9eeee 0%, #f2e1e1 100%); color: #4e2326; }
+    .c-violet{ background: linear-gradient(160deg, #f1eef8 0%, #e6e1f2 100%); color: #31254d; }
+
+    /* 子页面容器 */
+    .sub-page {
+      position: absolute; inset: 0; z-index: 15;
+      background: var(--bg);
+      display: flex; flex-direction: column;
+    }
+
+    /* 通用卡片与列表 */
+    .card-list { padding: 6px 14px 86px; display: flex; flex-direction: column; gap: 9px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 14px;
+    }
+    .pill-row { padding: 4px 14px 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip {
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--text); font-size: 11.5px; padding: 5px 10px;
+      border-radius: 8px; cursor: pointer;
+    }
+    .chip.active {
+      background: var(--primary); color: var(--on-primary);
+      border-color: var(--primary); font-weight: 600;
+    }
+
+    /* 密钥本表格 */
+    .vault-table {
+      margin: 0 14px 84px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+    }
+    .vault-head, .vault-row {
+      display: flex; align-items: center; padding: 10px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .vault-head { background: var(--subtle); font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 8px 10px; }
+    .vault-row:last-child { border-bottom: none; }
+    .v-col-sec { flex: 1; min-width: 0; }
+    .v-code { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; font-weight: 500; }
+    .v-code.used { color: var(--muted); letter-spacing: 1px; }
+    .v-lbl { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+    .v-col-copy { width: 52px; display: flex; justify-content: center; }
+    .v-col-chk { width: 42px; display: flex; justify-content: center; }
+    .v-col-more { width: 30px; text-align: center; }
+    .mini-btn {
+      border: none; background: var(--subtle); border-radius: 6px;
+      padding: 4px 8px; font-size: 11px; font-weight: 500; cursor: pointer;
+    }
+    .copy-icon-btn {
+      width: 28px; height: 28px; border: none; background: var(--subtle);
+      color: var(--muted); border-radius: 7px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .copy-icon-btn:hover { color: var(--text); }
+    .chk-box {
+      width: 22px; height: 22px; border-radius: 999px; border: 1.5px solid var(--border);
+      background: transparent; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+      font-size: 13px; color: #ffffff; flex-shrink: 0; transition: all 0.15s ease;
+    }
+    .chk-box.on { background: var(--success); border-color: var(--success); color: #ffffff; }
+    .chk-box.sq { border-radius: 6px; }
+    .chk-box.sq.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+
+    /* 账号本两行分组 */
+    .acc-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden;
+    }
+    .acc-head {
+      background: var(--subtle); padding: 9px 12px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .acc-row {
+      padding: 10px 6px 10px 10px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center;
+    }
+    .acc-row:last-child { border-bottom: none; }
+    .acc-half { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; }
+    .acc-val {
+      flex: 1; min-width: 0; font-family: ui-monospace, Menlo, monospace;
+      font-size: 11.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .v-div { width: 1px; height: 16px; background: var(--border); margin: 0 7px; flex-shrink: 0; }
+
+    /* 课表 */
+    .next-strip {
+      background: rgba(37, 99, 235, 0.1); color: var(--accent);
+      padding: 7px 14px; font-size: 11.5px; font-weight: 500;
+      display: flex; align-items: center; justify-content: space-between; cursor: pointer;
+      flex-shrink: 0;
+    }
+    .wk-head {
+      background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; padding: 6px 0; flex-shrink: 0;
+    }
+    .wk-axis { width: 38px; text-align: center; font-size: 10.5px; color: var(--muted); }
+    .wk-day { flex: 1; display: flex; justify-content: center; }
+    .wk-pill { padding: 2px 6px; border-radius: 6px; text-align: center; line-height: 1.25; }
+    .wk-pill.today { background: var(--primary); color: var(--on-primary); }
+    .wk-grid-wrap { position: relative; height: 520px; background: var(--bg); }
+    .sec-row { height: 52px; border-bottom: 1px solid var(--border); display: flex; align-items: center; }
+    .sec-row.brk { border-bottom-width: 1.5px; }
+    .sec-num { width: 38px; text-align: center; line-height: 1.15; }
+    .sec-num strong { font-size: 10.5px; display: block; }
+    .sec-num span { font-size: 8.5px; color: var(--muted); display: block; }
+    .c-block {
+      position: absolute; border-radius: 7px; padding: 4px; cursor: pointer;
+      border: 1px solid transparent; overflow: hidden; display: flex; flex-direction: column; gap: 2px;
+    }
+    .c-block.dimmed { background: var(--subtle) !important; border: 1px dashed var(--border) !important; color: var(--muted) !important; }
+    .c-block-t { font-size: 10px; font-weight: 600; line-height: 1.2; }
+    .c-block-l { font-size: 8.5px; opacity: 0.8; line-height: 1.15; }
+
+    /* 底部弹窗 */
+    .modal-dim {
+      position: absolute; inset: 0; z-index: 30;
+      background: rgba(17, 24, 39, 0.45);
+      display: flex; flex-direction: column; justify-content: flex-end;
+    }
+    .sheet {
+      background: var(--surface); border-radius: 18px 18px 0 0;
+      padding: 10px 18px 22px; max-height: 85%; overflow-y: auto;
+    }
+    .handle { width: 34px; height: 4px; border-radius: 99px; background: var(--border); margin: 0 auto 12px; }
+    .sheet-title { font-size: 16px; font-weight: 600; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .inp {
+      width: 100%; border: none; border-radius: 10px; background: var(--subtle);
+      padding: 10px 12px; font-size: 13.5px; outline: none; margin-bottom: 10px;
+    }
+    .btn-primary {
+      width: 100%; border: none; border-radius: 10px; background: var(--primary); color: var(--on-primary);
+      padding: 11px; font-size: 13.5px; font-weight: 500; cursor: pointer;
+    }
+    .btn-outline {
+      width: 100%; border: 1px solid var(--border); border-radius: 10px; background: transparent;
+      padding: 10px; font-size: 13px; cursor: pointer;
+    }
+    .menu-row {
+      width: 100%; border: none; background: transparent; text-align: left;
+      padding: 12px 4px; border-bottom: 1px solid var(--border); font-size: 14px; cursor: pointer;
+    }
+    .menu-row:last-child { border-bottom: none; }
+    .menu-row.danger { color: var(--danger); }
+
+    /* Toast */
+    .toast {
+      position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%);
+      z-index: 50; background: #18181b; color: #ffffff;
+      padding: 7px 14px; border-radius: 99px; font-size: 12px;
+      pointer-events: none; white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+
+    /* 笔记编辑器 */
+    .ed-body { padding: 10px 18px 24px; flex: 1; display: flex; flex-direction: column; overflow-y: auto; }
+    .ed-title { border: none; background: transparent; font-size: 21px; font-weight: 600; outline: none; padding: 6px 0; }
+    .ed-imgs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .ed-img-box { position: relative; width: 74px; height: 74px; border-radius: 9px; overflow: hidden; border: 1px solid var(--border); background: var(--subtle); cursor: pointer; }
+    .ed-img-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .ed-img-del { position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 99px; border: none; background: rgba(17,24,39,0.72); color: #fff; font-size: 11px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .ed-text {
+      flex: 1; min-height: 300px; border: none; background: transparent;
+      font-size: 15px; line-height: 1.75; outline: none; resize: none;
+    }
+    .fmt-strip {
+      background: var(--surface); border-top: 1px solid var(--border);
+      padding: 7px 10px; display: flex; gap: 6px; overflow-x: auto; flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div id="phone" class="phone">
+      <div id="wallpaper-layer" class="wallpaper-layer hidden"></div>
+      <div id="wallpaper-veil" class="wallpaper-veil hidden"></div>
+      <!-- 顶部主视图 -->
+      <div id="tab-shelf" class="main-scroll">
+        <div class="appbar">
+          <div class="appbar-left">
+            <span class="appbar-title">我的书架</span>
+            <span id="shelf-count" class="appbar-count">0</span>
+          </div>
+          <div class="appbar-actions">
+            <button id="toggle-search-btn" class="icon-btn" title="搜索" aria-label="搜索">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            </button>
+            <button id="theme-btn" class="icon-btn" title="深浅主题" aria-label="切换主题">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            </button>
+          </div>
+        </div>
+        <div id="shelf-search-wrap" class="search-wrap hidden">
+          <input id="shelf-search-input" class="search-input" type="search" placeholder="搜索本子、笔记、软件或备注..." />
+        </div>
+        <div class="filter-bar">
+          <div class="seg">
+            <button class="active" data-shelf-filter="all">全部</button>
+            <button data-shelf-filter="pinned">置顶</button>
+          </div>
+          <select id="shelf-sort-select" class="sort-select">
+            <option value="updated">最近更新</option>
+            <option value="title">名称排序</option>
+          </select>
+        </div>
+        <div id="shelf-grid" class="shelf-grid"></div>
+      </div>
+
+      <!-- 课表视图 -->
+      <div id="tab-schedule" class="main-scroll hidden">
+        <div class="appbar">
+          <div class="appbar-left" style="cursor:pointer;" id="week-picker-trigger">
+            <div>
+              <div id="week-title-txt" class="appbar-title" style="font-size:18px;">第 5 周 ▾</div>
+              <div id="week-sub-txt" class="appbar-sub">12月 · 今日 0 节课</div>
+            </div>
+          </div>
+          <div class="appbar-actions">
+            <button id="import-schedule-btn" class="text-btn">导入</button>
+            <button id="add-course-btn" class="icon-btn" title="添加课程">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+            <button id="schedule-settings-btn" class="icon-btn" title="课表设置">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/></svg>
+            </button>
+          </div>
+        </div>
+        <div id="next-class-strip" class="next-strip hidden"></div>
+        <div id="wk-head" class="wk-head"></div>
+        <div id="wk-grid" class="wk-grid-wrap"></div>
+      </div>
+
+      <!-- 待办视图 -->
+      <div id="tab-todo" class="main-scroll hidden">
+        <div class="appbar">
+          <div class="appbar-left">
+            <span class="appbar-title">待办清单</span>
+            <span id="todo-pending-txt" class="appbar-count"></span>
+          </div>
+          <div class="appbar-actions">
+            <button id="todo-settings-btn" class="icon-btn" title="设置">⚙</button>
+          </div>
+        </div>
+        <div style="padding:2px 14px 10px;">
+          <div class="card" style="padding:8px;display:flex;gap:6px;align-items:center;">
+            <input id="todo-title-inp" style="flex:1;min-width:0;border:none;background:var(--subtle);border-radius:8px;padding:8px 10px;outline:none;font-size:13px;" placeholder="输入作业或待办..." />
+            <input id="todo-due-inp" style="width:76px;border:none;background:var(--subtle);border-radius:8px;padding:8px 8px;outline:none;font-size:12px;" placeholder="截止时间" />
+            <button id="add-todo-btn" class="mini-btn" style="background:var(--primary);color:var(--on-primary);padding:8px 12px;border-radius:8px;flex-shrink:0;">添加</button>
+          </div>
+        </div>
+        <div id="todo-list" class="card-list"></div>
+      </div>
+
+      <!-- 底部三导航（极简线性 SVG 图标） -->
+      <nav class="bottom-nav">
+        <button class="nav-btn active" data-tab="shelf">
+          <span class="nav-pill"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg></span>
+          <span>书架</span>
+        </button>
+        <button class="nav-btn" data-tab="schedule">
+          <span class="nav-pill"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+          <span>课表</span>
+        </button>
+        <button class="nav-btn" data-tab="todo">
+          <span class="nav-pill"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="3"/><path d="m9 12 2 2 4-4"/></svg></span>
+          <span>待办</span>
+        </button>
+      </nav>
+
+      <!-- 二级子页面容器 -->
+      <div id="sub-page" class="sub-page hidden"></div>
+
+      <!-- 底部弹窗容器 -->
+      <div id="modal-dim" class="modal-dim hidden">
+        <div id="modal-sheet" class="sheet"></div>
+      </div>
+
+      <div id="toast" class="toast hidden"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'shiye_demo_v1';
+      const SECTION_TIMES = ['08:00','08:55','10:00','10:55','14:00','14:55','16:00','16:55','19:00','19:55'];
+      const COURSE_COLORS = [
+        { bg: '#eff6ff', border: '#bfdbfe', title: '#1e3a8a', sub: '#3b82f6' },
+        { bg: '#f0fdfa', border: '#99f6e4', title: '#134e4a', sub: '#0d9488' },
+        { bg: '#fffbeb', border: '#fde68a', title: '#78350f', sub: '#d97706' },
+        { bg: '#f5f3ff', border: '#ddd6fe', title: '#4c1d95', sub: '#7c3aed' },
+        { bg: '#fff1f2', border: '#fecdd3', title: '#881337', sub: '#e11d48' },
+        { bg: '#eef2ff', border: '#c7d2fe', title: '#312e81', sub: '#4f46e5' },
+      ];
+      const BOOK_TYPES = {
+        note: { label: '笔记本', tag: '笔记', icon: '📝' },
+        ledger: { label: '记账本', tag: '记账', icon: '💰' },
+        vault: { label: '密钥本', tag: '密钥', icon: '🔑' },
+        account: { label: '账号本', tag: '账号', icon: '👤' },
+        reminder: { label: '生活提醒', tag: '提醒', icon: '🔔' },
+      };
+      const COVER_THEMES = [
+        { id: 'white', bg: '#ffffff', text: '#18181b' },
+        { id: 'slate', bg: '#27272a', text: '#fafafa' },
+        { id: 'blue', bg: '#dbeafe', text: '#1e3a8a' },
+        { id: 'teal', bg: '#ccfbf1', text: '#134e4a' },
+        { id: 'amber', bg: '#fef3c7', text: '#78350f' },
+        { id: 'rose', bg: '#ffe4e6', text: '#881337' },
+        { id: 'violet', bg: '#ede9fe', text: '#4c1d95' },
+      ];
+
+      let state = {
+        tab: 'shelf',
+        dark: false,
+        shelfFilter: 'all',
+        shelfSort: 'updated',
+        shelfQuery: '',
+        currentWeek: 5,
+        semesterStart: '',
+        lastWeekMonday: '',
+        showWeekend: true,
+        showNonWeek: true,
+        reminderMinutes: 15,
+        vaultClassic: false,
+        wallpaper: { mode: 'none', presetId: 'mist', imageUrl: '', dim: 28, blur: 0 },
+        notebooks: [],
+        courses: [],
+        todos: [],
+      };
+      const WALLPAPER_PRESETS = [
+        { id: 'mist', label: '晨雾', css: 'linear-gradient(155deg, #e8f1fb 0%, #f7fafd 48%, #dce9f7 100%)', preview: '#e6eff9', darkInk: false },
+        { id: 'sand', label: '暖杏', css: 'linear-gradient(155deg, #fbf3e6 0%, #faf8f4 50%, #f1e4d1 100%)', preview: '#f5ebdc', darkInk: false },
+        { id: 'sage', label: '淡青', css: 'linear-gradient(155deg, #e7f4ef 0%, #f6fbf9 50%, #d8ebe3 100%)', preview: '#dfeee8', darkInk: false },
+        { id: 'lavender', label: '丁香', css: 'linear-gradient(155deg, #efeafd 0%, #faf8fd 50%, #e4dcf5 100%)', preview: '#e9e2f6', darkInk: false },
+        { id: 'ink', label: '星夜', css: 'linear-gradient(160deg, #1b222c 0%, #12161c 55%, #202938 100%)', preview: '#1d2430', darkInk: true },
+      ];
+
+      const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      const maskPartial = (raw, hideAll = false) => {
+        if (hideAll) return '••••••••••••';
+        const s = (raw || '').trim();
+        if (!s) return '—';
+        if (s.length <= 3) return s[0] + '••';
+        if (s.length <= 7) return s.slice(0, 2) + '•••' + s.slice(-1);
+        return s.slice(0, 3) + '••••' + s.slice(-3);
+      };
+      const fmtRel = (ms) => {
+        const diff = Date.now() - ms;
+        if (diff < 60000) return '刚刚';
+        if (diff < 3600000) return Math.floor(diff / 60000) + '分钟前';
+        const d = new Date(ms);
+        const now = new Date();
+        if (d.toDateString() === now.toDateString()) {
+          return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+        }
+        return `${d.getMonth() + 1}/${d.getDate()}`;
+      };
+      const fmtFull = (ms) => {
+        const d = new Date(ms);
+        const p = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+      };
+
+      function seedData() {
+        const now = Date.now();
+        state.notebooks = [
+          {
+            id: 'book_math', type: 'note', title: '高等数学', tag: '课程', desc: '微积分与习题笔记', theme: 'blue', pinned: true, updatedAt: now - 3600000,
+            notes: [{ id: 'n1', title: '第三章 中值定理要点', content: '1. 罗尔定理三个条件：闭区间连续、开区间可导、端点相等\n2. 拉格朗日中值定理注意构造辅助函数\n\n- [ ] 课后第12题重做一遍', updatedAt: now - 3600000 }]
+          },
+          {
+            id: 'book_vault', type: 'vault', title: 'API与卡密本', tag: '密钥', desc: '兑换码与测试Key管理', theme: 'slate', pinned: false, updatedAt: now - 1800000,
+            secrets: [
+              { id: 's1', secret: 'sk-proj-9A8B7C6D5E4F3G2H', label: '测试环境 Key', used: false, createdAt: now - 18000000, usedAt: null },
+              { id: 's2', secret: 'VIP-2026-X8K9-M4P2', label: '校园网激活码', used: true, createdAt: now - 86400000 * 2, usedAt: now - 7200000 },
+              { id: 's3', secret: 'ghp_7kLmNpQrStUvWxYz1234', label: '仓库 Token', used: false, createdAt: now - 86400000, usedAt: null },
+            ]
+          },
+          {
+            id: 'book_acc', type: 'account', title: '常用账号本', tag: '账号', desc: '网站与软件账号密码', theme: 'violet', pinned: false, updatedAt: now - 1200000,
+            accounts: [
+              {
+                id: 'g1', platform: 'GitHub', siteUrl: 'github.com',
+                creds: [
+                  { id: 'a1', username: 'zhangsan_dev@outlook.com', password: 'Gh#9821!DevPass' },
+                  { id: 'a2', username: 'work_team_bot@company.cn', password: 'Team@2026!Bot' },
+                ]
+              },
+              {
+                id: 'g2', platform: '学校教务系统', siteUrl: 'jwxt.edu.cn',
+                creds: [{ id: 'a3', username: '2024010832', password: 'Stu#884210' }]
+              }
+            ]
+          },
+          {
+            id: 'book_rem', type: 'reminder', title: '生活与签到提醒', tag: '提醒', desc: '软件每日签到与周期提醒', theme: 'rose', pinned: false, updatedAt: now - 900000,
+            reminders: [
+              { id: 'r1', title: 'B站每日签到', cycle: '每天', time: '09:00', note: '领硬币', streak: 6, lastDoneAt: null },
+              { id: 'r2', title: '支付宝领积分', cycle: '每天', time: '12:30', note: '会员签到', streak: 12, lastDoneAt: now - 600000 },
+              { id: 'r3', title: '每周洗晒床单', cycle: '每周', time: '15:00', note: '周日下午', streak: 3, lastDoneAt: null },
+            ]
+          },
+          {
+            id: 'book_led', type: 'ledger', title: '日常记账', tag: '记账', desc: '生活开支流水', theme: 'amber', pinned: false, updatedAt: now - 7200000,
+            ledger: [
+              { id: 'l1', amount: 24.5, isExpense: true, category: '餐饮', remark: '食堂午饭', createdAt: now - 7200000 },
+              { id: 'l2', amount: 200, isExpense: false, category: '兼职', remark: '辅导补助', createdAt: now - 86400000 },
+            ]
+          },
+        ];
+        state.courses = [
+          { id: 'c1', name: '高等数学', weekday: 1, start: 1, end: 2, startW: 1, endW: 16, parity: 'all', loc: '教A-203', teacher: '张教授', color: 0, linkedId: 'book_math', muted: false, overrides: {} },
+          { id: 'c2', name: '大学英语', weekday: 2, start: 3, end: 4, startW: 1, endW: 16, parity: 'all', loc: '博学105', teacher: '李老师', color: 1, linkedId: null, muted: false, overrides: {} },
+          { id: 'c3', name: '数据结构', weekday: 3, start: 5, end: 6, startW: 1, endW: 16, parity: 'all', loc: '信息302', teacher: '王老师', color: 3, linkedId: null, muted: false, overrides: {} },
+          { id: 'c4', name: '大学物理', weekday: 4, start: 1, end: 2, startW: 1, endW: 16, parity: 'odd', loc: '理科108', teacher: '陈老师', color: 2, linkedId: null, muted: false, overrides: {} },
+          { id: 'c5', name: '形势与政策', weekday: 5, start: 3, end: 4, startW: 1, endW: 8, parity: 'even', loc: '报告厅201', teacher: '周老师', color: 4, linkedId: null, muted: false, overrides: {} },
+          { id: 'c6', name: '大学物理实验', weekday: 6, start: 3, end: 4, startW: 3, endW: 14, parity: 'all', loc: '实验B302', teacher: '林老师', color: 5, linkedId: null, muted: false, overrides: {} },
+        ];
+        state.todos = [
+          { id: 't1', title: '提交高数第三章作业', due: '周五 18:00', rem: '今晚20:00', done: false },
+          { id: 't2', title: '背完 Unit 4 核心单词', due: '今天', rem: '', done: false },
+        ];
+      }
+
+      function save() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      }
+      function load() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.notebooks)) {
+              state = { ...state, ...parsed, wallpaper: { mode: 'none', presetId: 'mist', imageUrl: '', dim: 28, blur: 0, ...(parsed.wallpaper || {}) } };
+              syncAutoWeek();
+              return;
+            }
+          }
+        } catch {}
+        seedData();
+        syncAutoWeek();
+        save();
+      }
+
+      function formatLocalYmd(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+      function parseLocalYmd(ymd) {
+        const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(ymd || '').trim());
+        if (!m) return null;
+        return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      }
+      function mondayOfDate(d) {
+        const day = d.getDay() === 0 ? 7 : d.getDay();
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (day - 1));
+      }
+      function mondayYmdOf(d = new Date()) {
+        return formatLocalYmd(mondayOfDate(d));
+      }
+      function computeWeekFromStartYmd(startYmd, now = new Date()) {
+        const startDt = parseLocalYmd(startYmd);
+        if (!startDt) return state.currentWeek;
+        const startMon = mondayOfDate(startDt);
+        const curMon = mondayOfDate(now);
+        const diffWeeks = Math.round((curMon - startMon) / (7 * 86400000));
+        return Math.min(20, Math.max(1, diffWeeks + 1));
+      }
+      function syncAutoWeek(now = new Date()) {
+        const thisMon = mondayYmdOf(now);
+        let changed = false;
+        if (state.semesterStart) {
+          const calc = computeWeekFromStartYmd(state.semesterStart, now);
+          if (state.currentWeek !== calc) { state.currentWeek = calc; changed = true; }
+          if (state.lastWeekMonday !== thisMon) { state.lastWeekMonday = thisMon; changed = true; }
+        } else {
+          if (state.lastWeekMonday && thisMon > state.lastWeekMonday) {
+            const prevMon = parseLocalYmd(state.lastWeekMonday);
+            const curMon = parseLocalYmd(thisMon);
+            if (prevMon && curMon) {
+              const diffWeeks = Math.round((curMon - prevMon) / (7 * 86400000));
+              if (diffWeeks > 0) {
+                state.currentWeek = Math.min(20, Math.max(1, state.currentWeek + diffWeeks));
+                changed = true;
+              }
+            }
+          }
+          if (state.lastWeekMonday !== thisMon) { state.lastWeekMonday = thisMon; changed = true; }
+        }
+        if (changed) save();
+      }
+
+      function applyWallpaper() {
+        const phone = document.getElementById('phone');
+        const layer = document.getElementById('wallpaper-layer');
+        const veil = document.getElementById('wallpaper-veil');
+        const wp = state.wallpaper || { mode: 'none', presetId: 'mist', imageUrl: '', dim: 28, blur: 0 };
+        const hasWp = (wp.mode === 'preset') || (wp.mode === 'image' && wp.imageUrl);
+
+        phone.classList.toggle('has-wp', !!hasWp);
+        layer.classList.toggle('hidden', !hasWp);
+        veil.classList.toggle('hidden', !hasWp);
+        if (!hasWp) return;
+
+        if (wp.mode === 'image' && wp.imageUrl) {
+          layer.style.backgroundImage = `url("${wp.imageUrl}")`;
+        } else {
+          const preset = WALLPAPER_PRESETS.find((p) => p.id === wp.presetId) || WALLPAPER_PRESETS[0];
+          layer.style.backgroundImage = preset.css;
+        }
+        const blurPx = Number(wp.blur || 0);
+        layer.style.filter = blurPx > 0 ? `blur(${blurPx}px)` : 'none';
+        const dimOpacity = Math.max(0, Math.min(85, Number(wp.dim ?? 28))) / 100;
+        veil.style.background = state.dark
+          ? `rgba(17, 19, 21, ${dimOpacity})`
+          : `rgba(246, 247, 249, ${dimOpacity})`;
+      }
+
+      let toastTimer = null;
+      function toast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 1500);
+      }
+
+      async function copyText(str, label) {
+        try {
+          await navigator.clipboard.writeText(str);
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = str;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        toast(`已复制${label}`);
+      }
+
+      function openModal(html, onReady) {
+        const dim = document.getElementById('modal-dim');
+        const sheet = document.getElementById('modal-sheet');
+        sheet.innerHTML = `<div class="handle"></div>${html}`;
+        dim.classList.remove('hidden');
+        dim.onclick = (e) => { if (e.target === dim) closeModal(); };
+        if (onReady) onReady(sheet);
+      }
+      function closeModal() {
+        document.getElementById('modal-dim').classList.add('hidden');
+      }
+
+      function bookCountLabel(book) {
+        if (book.type === 'ledger') return `${(book.ledger || []).length}笔`;
+        if (book.type === 'vault') return `${(book.secrets || []).length}条`;
+        if (book.type === 'account') return `${(book.accounts || []).reduce((s,g) => s + g.creds.length, 0)}个`;
+        if (book.type === 'reminder') return `${(book.reminders || []).length}项`;
+        return `${(book.notes || []).length}篇`;
+      }
+
+      /* ================= 渲染书架 ================= */
+      const TYPE_SVGS = {
+        note: '',
+        ledger: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M16 13h2"/></svg>',
+        vault: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3"/></svg>',
+        account: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg>',
+        reminder: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+      };
+      const PIN_SVG = '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M16 3H8v2l2 2v5l-2 2v2h3v5h2v-5h3v-2l-2-2V7l2-2V3z"/></svg>';
+
+      function renderShelf() {
+        document.getElementById('shelf-count').textContent = state.notebooks.length;
+        const q = state.shelfQuery.trim().toLowerCase();
+        let list = state.notebooks.filter((b) => {
+          if (state.shelfFilter === 'pinned' && !b.pinned) return false;
+          if (!q) return true;
+          return (b.title + b.tag + b.desc).toLowerCase().includes(q);
+        });
+        list = [...list].sort((a, b) => {
+          if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+          if (state.shelfSort === 'title') return a.title.localeCompare(b.title, 'zh-CN');
+          return b.updatedAt - a.updatedAt;
+        });
+
+        const grid = document.getElementById('shelf-grid');
+        grid.innerHTML = '';
+        list.forEach((book) => {
+          const slot = document.createElement('div');
+          slot.className = 'book-slot';
+          const meta = BOOK_TYPES[book.type] || BOOK_TYPES.note;
+          const typeSvg = TYPE_SVGS[book.type] || '';
+          slot.innerHTML = `
+            <div class="book-cover c-${book.theme || 'white'}">
+              <div class="spine"></div>
+              <div class="cover-inner">
+                <div class="cover-top">
+                  <span class="cover-tag">${esc(book.tag || meta.tag)}</span>
+                  <span style="display:inline-flex;align-items:center;gap:3px;">${typeSvg}${book.pinned ? PIN_SVG : ''}</span>
+                </div>
+                <div>
+                  <div class="cover-title">${esc(book.title)}</div>
+                  ${book.desc ? `<div class="cover-desc">${esc(book.desc)}</div>` : ''}
+                </div>
+              </div>
+            </div>
+            <button class="book-more-dot" title="管理本子">···</button>
+            <div class="cap-title">${esc(book.title)}</div>
+            <div class="cap-meta">${bookCountLabel(book)} · ${fmtRel(book.updatedAt)}</div>
+          `;
+          slot.querySelector('.book-cover').onclick = () => openBook(book.id);
+          slot.querySelector('.book-more-dot').onclick = (e) => {
+            e.stopPropagation();
+            openBookActions(book);
+          };
+          grid.appendChild(slot);
+        });
+
+        if (state.shelfFilter === 'all' && !q) {
+          const addSlot = document.createElement('div');
+          addSlot.innerHTML = `<div class="dashed-slot"><span style="font-size:20px;font-weight:300;">+</span><span>新建本子</span></div>`;
+          addSlot.onclick = () => openBookForm(null);
+          grid.appendChild(addSlot);
+        }
+      }
+
+      function openBookActions(book) {
+        openModal(`
+          <div class="sheet-title">${esc(book.title)}</div>
+          <button class="menu-row" id="act-pin">${book.pinned ? '取消置顶' : '置顶本子'}</button>
+          <button class="menu-row" id="act-edit">编辑名称与备注</button>
+        `, (s) => {
+          s.querySelector('#act-pin').onclick = () => { book.pinned = !book.pinned; save(); closeModal(); renderShelf(); };
+          s.querySelector('#act-edit').onclick = () => { closeModal(); openBookForm(book); };
+        });
+      }
+
+      function openConfirmDeleteBook(book) {
+        openModal(`
+          <div class="sheet-title"><span>确认删除本子</span><button class="text-btn" id="cdel-cancel">取消</button></div>
+          <div style="font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:12px;">
+            将永久删除「<strong style="color:var(--text);">${esc(book.title)}</strong>」及其内部所有记录，删除后无法恢复。
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);margin-bottom:14px;cursor:pointer;">
+            <input type="checkbox" id="cdel-ack" />
+            <span>我已知晓删除后数据无法找回</span>
+          </label>
+          <div style="display:flex;gap:8px;">
+            <button class="btn-outline" id="cdel-back" style="flex:1;">返回</button>
+            <button id="cdel-go" disabled style="flex:1;border:none;border-radius:10px;background:var(--danger);color:#ffffff;padding:10px;font-size:13px;font-weight:600;opacity:0.4;cursor:not-allowed;">彻底删除</button>
+          </div>
+        `, (sh) => {
+          sh.querySelector('#cdel-cancel').onclick = closeModal;
+          sh.querySelector('#cdel-back').onclick = closeModal;
+          const ack = sh.querySelector('#cdel-ack');
+          const goBtn = sh.querySelector('#cdel-go');
+          ack.onchange = () => {
+            goBtn.disabled = !ack.checked;
+            goBtn.style.opacity = ack.checked ? '1' : '0.4';
+            goBtn.style.cursor = ack.checked ? 'pointer' : 'not-allowed';
+          };
+          goBtn.onclick = () => {
+            if (!ack.checked) return;
+            state.notebooks = state.notebooks.filter((b) => b.id !== book.id);
+            save();
+            closeModal();
+            document.getElementById('sub-page').classList.add('hidden');
+            renderShelf();
+            toast('已删除本子');
+          };
+        });
+      }
+
+      function openBookForm(editBook) {
+        let selType = editBook ? editBook.type : 'note';
+        let selTheme = editBook ? editBook.theme : 'white';
+        const renderSheet = () => {
+          const typesHtml = editBook ? '' : `
+            <div class="pill-row" style="padding:0 0 12px;">
+              ${Object.entries(BOOK_TYPES).map(([k, v]) => `<button class="chip ${selType === k ? 'active' : ''}" data-t="${k}">${v.label}</button>`).join('')}
+            </div>
+          `;
+          openModal(`
+            <div class="sheet-title"><span>${editBook ? '编辑本子' : '新建本子'}</span><button class="text-btn" id="cancel-f">取消</button></div>
+            ${typesHtml}
+            <input class="inp" id="f-title" placeholder="本子名称（自命名）" value="${esc(editBook ? editBook.title : '')}" />
+            <input class="inp" id="f-desc" placeholder="本子备注（可选）" value="${esc(editBook ? editBook.desc : '')}" />
+            <div style="font-size:12.5px;margin-bottom:8px;">封面颜色</div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:16px;">
+              ${COVER_THEMES.map((c) => `<button type="button" data-c="${c.id}" style="width:32px;height:32px;border-radius:99px;background:${c.bg};color:${c.text};border:${selTheme===c.id ? '2.5px solid var(--primary)' : '1px solid var(--border)'};cursor:pointer;">${selTheme===c.id ? '✓' : ''}</button>`).join('')}
+            </div>
+            ${editBook && editBook.type === 'vault' ? `
+              <div style="border-top:1px solid var(--border);padding-top:12px;margin-bottom:14px;">
+                <div style="font-size:12.5px;font-weight:600;margin-bottom:8px;">密钥本样式方案</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                  <button type="button" class="chip ${!state.vaultClassic?'active':''}" data-vscheme="0" style="padding:8px 6px;text-align:center;line-height:1.4;">
+                    <div>新版极简</div><div style="font-size:10px;opacity:0.75;">图标 + 圆形绿 √</div>
+                  </button>
+                  <button type="button" class="chip ${state.vaultClassic?'active':''}" data-vscheme="1" style="padding:8px 6px;text-align:center;line-height:1.4;">
+                    <div>经典原版</div><div style="font-size:10px;opacity:0.75;">“复制” + 方框 √</div>
+                  </button>
+                </div>
+              </div>
+            ` : ''}
+            <button class="btn-primary" id="submit-f">${editBook ? '保存' : '创建' + BOOK_TYPES[selType].label}</button>
+            ${editBook ? `<div style="margin-top:14px;text-align:center;"><button id="f-del" type="button" style="border:none;background:transparent;color:var(--danger);opacity:0.75;font-size:11.5px;padding:4px 10px;cursor:pointer;">删除本子</button></div>` : ''}
+          `, (s) => {
+            s.querySelector('#cancel-f').onclick = closeModal;
+            if (editBook) {
+              s.querySelector('#f-del').onclick = () => openConfirmDeleteBook(editBook);
+              if (editBook.type === 'vault') {
+                s.querySelectorAll('[data-vscheme]').forEach((b) => b.onclick = () => {
+                  state.vaultClassic = b.dataset.vscheme === '1';
+                  save();
+                  renderSheet();
+                  if (!document.getElementById('sub-page').classList.contains('hidden')) renderVaultPage(editBook);
+                });
+              }
+            }
+            s.querySelectorAll('[data-t]').forEach((btn) => btn.onclick = () => {
+              selType = btn.dataset.t;
+              const defColor = { note:'white', ledger:'amber', vault:'slate', account:'violet', reminder:'rose' };
+              selTheme = defColor[selType] || 'white';
+              renderSheet();
+            });
+            s.querySelectorAll('[data-c]').forEach((btn) => btn.onclick = () => {
+              selTheme = btn.dataset.c;
+              renderSheet();
+            });
+            s.querySelector('#submit-f').onclick = () => {
+              const title = s.querySelector('#f-title').value.trim();
+              const desc = s.querySelector('#f-desc').value.trim();
+              if (!title) return toast('请输入本子名称');
+              if (editBook) {
+                editBook.title = title; editBook.desc = desc; editBook.theme = selTheme; editBook.updatedAt = Date.now();
+              } else {
+                state.notebooks.unshift({
+                  id: uid(), type: selType, title, tag: BOOK_TYPES[selType].tag, desc, theme: selTheme,
+                  pinned: false, updatedAt: Date.now(), notes: [], ledger: [], secrets: [], accounts: [], reminders: []
+                });
+              }
+              save(); closeModal(); renderShelf(); toast(editBook ? '已保存' : '已新建');
+            };
+          });
+        };
+        renderSheet();
+      }
+
+      /* ================= 打开二级页面 ================= */
+      function closeSubPage() {
+        document.getElementById('sub-page').classList.add('hidden');
+        renderShelf();
+      }
+
+      function openBook(bookId) {
+        const book = state.notebooks.find((b) => b.id === bookId);
+        if (!book) return;
+        if (book.type === 'vault') return renderVaultPage(book);
+        if (book.type === 'account') return renderAccountPage(book);
+        if (book.type === 'ledger') return renderLedgerPage(book);
+        if (book.type === 'reminder') return renderReminderPage(book);
+        return renderNoteBookPage(book);
+      }
+
+      /* 1. 普通笔记本 + 编辑器（支持书页拍照识图） */
+      const SVG_SCAN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>';
+      const SVG_GEAR = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>';
+      const SVG_TRASH = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>';
+      const SVG_COPY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="12" height="14" x="8" y="4" rx="2"/><path d="M4 8v10a2 2 0 0 0 2 2h10"/></svg>';
+      const SVG_CHECK = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>';
+
+      function cleanNoteOcrText(raw) {
+        return (raw || '')
+          .split(/\r?\n/)
+          .map((line) => {
+            let s = line.trim();
+            // 去除 Tesseract 中文字符间的多余空格，同时保留英文单词空格
+            s = s.replace(/([\u4e00-\u9fff])\s+([\u4e00-\u9fff])/g, '$1$2');
+            s = s.replace(/([\u4e00-\u9fff])\s+([\u4e00-\u9fff])/g, '$1$2');
+            s = s.replace(/([\u4e00-\u9fff])\s+([，。！？；：、（）])/g, '$1$2');
+            s = s.replace(/([，。！？；：、（])\s+([\u4e00-\u9fff])/g, '$1$2');
+            return s;
+          })
+          .filter((line, idx, arr) => line.length > 0 || (idx > 0 && arr[idx - 1].length > 0))
+          .join('\n')
+          .trim();
+      }
+
+      async function compressImageForNote(dataUrl, maxW = 900) {
+        const img = new Image();
+        await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = dataUrl; });
+        const scale = Math.min(1, maxW / Math.max(1, img.width));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        return c.toDataURL('image/jpeg', 0.72);
+      }
+
+      function generateSampleBookNoteDataUrl() {
+        const c = document.createElement('canvas');
+        c.width = 960; c.height = 680;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#fbfaf6';
+        ctx.fillRect(0, 0, 960, 680);
+        ctx.strokeStyle = '#e5e7eb';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(24, 24, 912, 632);
+
+        ctx.fillStyle = '#111827';
+        ctx.font = 'bold 34px "Microsoft YaHei", sans-serif';
+        ctx.fillText('泰勒中值定理与常用展开式', 56, 92);
+
+        ctx.strokeStyle = '#d1d5db';
+        ctx.beginPath(); ctx.moveTo(56, 114); ctx.lineTo(904, 114); ctx.stroke();
+
+        const lines = [
+          '1. 若函数 f(x) 在点 x0 的某邻域内具有 n 阶导数，',
+          '则在该邻域内可展开为带有佩亚诺余项的泰勒公式。',
+          '',
+          '2. 常用麦克劳林展开式（x 趋于 0）：',
+          'e^x = 1 + x + x^2/2! + x^3/3! + o(x^3)',
+          'sin(x) = x - x^3/3! + x^5/5! + o(x^5)',
+          'ln(1+x) = x - x^2/2 + x^3/3 + o(x^3)',
+          '',
+          '复习提示：求极限时先看阶数，再替换等价无穷小。',
+        ];
+        ctx.fillStyle = '#1f2937';
+        ctx.font = '25px "Microsoft YaHei", sans-serif';
+        lines.forEach((line, i) => {
+          if (line) ctx.fillText(line, 56, 168 + i * 52);
+        });
+        return c.toDataURL('image/png');
+      }
+
+      function openNoteOcrModal({ onApply }) {
+        let imgUrl = '';
+        let ocrText = '';
+        let attachImg = true;
+
+        const runOcr = async (dataUrl, btnEl, statusEl) => {
+          try {
+            btnEl.disabled = true;
+            statusEl.textContent = '正在加载本地免密钥 OCR 引擎...';
+            const Tesseract = await loadTesseractScript();
+            statusEl.textContent = '正在识别图片中的文字内容...';
+            const worker = await Tesseract.createWorker('chi_sim+eng');
+            const ret = await worker.recognize(dataUrl);
+            await worker.terminate();
+            ocrText = cleanNoteOcrText(ret.data.text);
+            if (!ocrText) {
+              statusEl.textContent = '未识别到清晰文字，请换一张正对书页/课件的照片重试';
+              btnEl.disabled = false;
+              return;
+            }
+            renderSheet();
+            toast('书页识图完成，可核对后写入笔记');
+          } catch (err) {
+            statusEl.textContent = '识图失败（首次使用需联网加载字库），请稍后重试';
+            btnEl.disabled = false;
+          }
+        };
+
+        const renderSheet = () => {
+          openModal(`
+            <div class="sheet-title">
+              <span>拍照 / 图片识图记笔记</span>
+              <button class="text-btn" id="nocr-close">关闭</button>
+            </div>
+            <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:10px;">
+              免 API Key 本地直接识别教材、黑板或讲义图片中的大段文字，核对后一键填入当前笔记。
+            </div>
+            <div style="display:flex;gap:8px;margin-bottom:10px;">
+              <label style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;background:var(--subtle);border-radius:10px;padding:9px 10px;font-size:12.5px;font-weight:500;cursor:pointer;">
+                ${SVG_SCAN}
+                <span>选择 / 拍摄书页照片</span>
+                <input id="nocr-file" type="file" accept="image/*" capture="environment" style="display:none;" />
+              </label>
+              <button id="nocr-demo" class="chip" type="button" style="flex-shrink:0;font-weight:500;">示例书页</button>
+            </div>
+            ${imgUrl ? `<img src="${imgUrl}" style="width:100%;max-height:150px;object-fit:contain;border-radius:10px;border:1px solid var(--border);background:var(--bg);margin-bottom:8px;" />` : ''}
+            <div id="nocr-status" style="font-size:12px;color:var(--accent);margin-bottom:8px;min-height:16px;">${imgUrl && !ocrText ? '已选图片，点击下方“开始识图”即可提取文字' : ''}</div>
+            ${ocrText ? `
+              <textarea id="nocr-result" class="inp" rows="6" style="line-height:1.55;resize:vertical;margin-bottom:8px;" placeholder="识别结果将显示在这里，可直接编辑">${esc(ocrText)}</textarea>
+            ` : ''}
+            <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);margin-bottom:12px;cursor:pointer;">
+              <input type="checkbox" id="nocr-attach" ${attachImg ? 'checked' : ''} />
+              同时将原图附在笔记中（方便对照公式/图表）
+            </label>
+            <div style="display:flex;gap:8px;">
+              ${!ocrText
+                ? `<button id="nocr-run" class="btn-primary" ${imgUrl ? '' : 'disabled style="opacity:0.5;cursor:not-allowed;"'}>开始识图提取文字</button>`
+                : `<button id="nocr-rerun" class="btn-outline" style="flex:1;">重新识别</button>
+                   <button id="nocr-apply" class="btn-primary" style="flex:2;">写入笔记</button>`
+              }
+            </div>
+          `, (sh) => {
+            sh.querySelector('#nocr-close').onclick = closeModal;
+            const statusEl = sh.querySelector('#nocr-status');
+            sh.querySelector('#nocr-attach').onchange = (e) => { attachImg = e.target.checked; };
+
+            sh.querySelector('#nocr-file').onchange = (e) => {
+              const file = e.target.files && e.target.files[0];
+              if (!file) return;
+              const reader = new FileReader();
+              reader.onload = () => {
+                imgUrl = reader.result;
+                ocrText = '';
+                renderSheet();
+                const autoBtn = document.querySelector('#nocr-run');
+                const autoSt = document.querySelector('#nocr-status');
+                if (autoBtn && autoSt) runOcr(imgUrl, autoBtn, autoSt);
+              };
+              reader.readAsDataURL(file);
+            };
+
+            sh.querySelector('#nocr-demo').onclick = () => {
+              imgUrl = generateSampleBookNoteDataUrl();
+              ocrText = '';
+              renderSheet();
+              const autoBtn = document.querySelector('#nocr-run');
+              const autoSt = document.querySelector('#nocr-status');
+              if (autoBtn && autoSt) runOcr(imgUrl, autoBtn, autoSt);
+            };
+
+            const runBtn = sh.querySelector('#nocr-run');
+            if (runBtn) {
+              runBtn.onclick = () => {
+                if (!imgUrl) return toast('请先选择书页图片');
+                runOcr(imgUrl, runBtn, statusEl);
+              };
+            }
+
+            const rerunBtn = sh.querySelector('#nocr-rerun');
+            if (rerunBtn) {
+              rerunBtn.onclick = () => runOcr(imgUrl, rerunBtn, statusEl);
+            }
+
+            const resTa = sh.querySelector('#nocr-result');
+            if (resTa) resTa.oninput = (e) => { ocrText = e.target.value; };
+
+            const applyBtn = sh.querySelector('#nocr-apply');
+            if (applyBtn) {
+              applyBtn.onclick = async () => {
+                const finalText = (sh.querySelector('#nocr-result')?.value || '').trim();
+                if (!finalText) return toast('识别文字为空');
+                let savedImg = '';
+                if (attachImg && imgUrl) {
+                  try { savedImg = await compressImageForNote(imgUrl); } catch (_) { savedImg = imgUrl; }
+                }
+                closeModal();
+                onApply({ text: finalText, imageUrl: savedImg });
+              };
+            }
+          });
+        };
+
+        renderSheet();
+      }
+
+      function renderNoteBookPage(book) {
+        const sub = document.getElementById('sub-page');
+        sub.classList.remove('hidden');
+        const notes = [...(book.notes || [])].sort((a, b) => b.updatedAt - a.updatedAt);
+        sub.innerHTML = `
+          <div class="appbar">
+            <div class="appbar-left">
+              <button class="icon-btn" id="sub-back">‹</button>
+              <span class="appbar-title" style="font-size:17px;">${esc(book.title)}</span>
+            </div>
+            <div class="appbar-actions">
+              <button class="icon-btn" id="nb-ocr" title="拍照识图记笔记" style="width:auto;padding:0 10px;gap:5px;font-size:12.5px;font-weight:500;">${SVG_SCAN}<span>识图</span></button>
+              <button class="icon-btn" id="sub-edit" title="设置封面">${SVG_GEAR}</button>
+            </div>
+          </div>
+          <div class="main-scroll">
+            <div class="card-list" id="nb-notes">
+              ${notes.length === 0 ? '<div style="text-align:center;color:var(--muted);padding:60px 0;">暂无笔记，点击右下角 + 写一条，或右上角“识图”扫书页</div>' : notes.map((n) => `
+                <div class="card" data-nid="${n.id}" style="cursor:pointer;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                    <div style="font-size:15px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(n.title || '无标题')}</div>
+                    ${(n.images && n.images.length) ? `<span style="font-size:11px;color:var(--accent);background:var(--subtle);padding:1px 6px;border-radius:6px;flex-shrink:0;">图 ${n.images.length}</span>` : ''}
+                  </div>
+                  <div style="font-size:13px;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(n.content || '空白内容')}</div>
+                  <div style="font-size:11px;color:var(--muted);margin-top:6px;">${fmtRel(n.updatedAt)}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <button class="fab in-sub" id="nb-add">+</button>
+        `;
+        sub.querySelector('#sub-back').onclick = closeSubPage;
+        sub.querySelector('#sub-edit').onclick = () => openBookForm(book);
+        sub.querySelectorAll('[data-nid]').forEach((el) => el.onclick = () => openNoteEditor(book, el.dataset.nid));
+        sub.querySelector('#nb-add').onclick = () => {
+          const n = { id: uid(), title: '', content: '', images: [], updatedAt: Date.now() };
+          book.notes = book.notes || [];
+          book.notes.unshift(n);
+          book.updatedAt = Date.now();
+          save();
+          openNoteEditor(book, n.id);
+        };
+        sub.querySelector('#nb-ocr').onclick = () => {
+          openNoteOcrModal({
+            onApply: ({ text, imageUrl }) => {
+              const firstLine = text.split('\n')[0].trim().slice(0, 24);
+              const n = {
+                id: uid(),
+                title: firstLine || '书页识图笔记',
+                content: text,
+                images: imageUrl ? [imageUrl] : [],
+                updatedAt: Date.now(),
+              };
+              book.notes = book.notes || [];
+              book.notes.unshift(n);
+              book.updatedAt = Date.now();
+              save();
+              openNoteEditor(book, n.id);
+              toast('已生成识图笔记');
+            },
+          });
+        };
+      }
+
+      function openNoteEditor(book, noteId) {
+        const note = book.notes.find((n) => n.id === noteId);
+        if (!note) return;
+        note.images = note.images || [];
+        const sub = document.getElementById('sub-page');
+
+        const renderEditor = () => {
+          sub.innerHTML = `
+            <div class="appbar">
+              <div class="appbar-left">
+                <button class="icon-btn" id="ed-back">‹</button>
+                <span id="ed-status" class="appbar-sub">已自动保存</span>
+              </div>
+              <div class="appbar-actions">
+                <button class="icon-btn" id="ed-ocr" title="拍照识图提取文字" style="width:auto;padding:0 10px;gap:5px;font-size:12.5px;font-weight:500;">${SVG_SCAN}<span>识图</span></button>
+                <button class="icon-btn" id="ed-del" title="删除笔记" style="color:var(--danger);">${SVG_TRASH}</button>
+              </div>
+            </div>
+            <div class="ed-body">
+              <input id="ed-title" class="ed-title" placeholder="无标题笔记" value="${esc(note.title)}" />
+              <div style="height:1px;background:var(--border);margin:8px 0 12px;"></div>
+              ${note.images.length ? `
+                <div class="ed-imgs" id="ed-imgs">
+                  ${note.images.map((src, idx) => `
+                    <div class="ed-img-box" data-preview-idx="${idx}">
+                      <img src="${src}" alt="书页附图" />
+                      <button class="ed-img-del" data-del-idx="${idx}" title="移除图片">×</button>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+              <textarea id="ed-content" class="ed-text" placeholder="写点什么... 也可以点右上角“识图”直接扫书页">${esc(note.content)}</textarea>
+            </div>
+            <div class="fmt-strip">
+              <button class="chip" id="fmt-ocr" style="display:inline-flex;align-items:center;gap:4px;">${SVG_SCAN}<span>拍照识图</span></button>
+              ${['# ', '## ', '- [ ] ', '- ', '> '].map((fmt) => `<button class="chip" data-fmt="${esc(fmt)}">${fmt.trim()}</button>`).join('')}
+            </div>
+          `;
+          const tInp = sub.querySelector('#ed-title');
+          const cInp = sub.querySelector('#ed-content');
+          const persistNote = () => {
+            note.title = tInp.value;
+            note.content = cInp.value;
+            note.updatedAt = Date.now();
+            book.updatedAt = Date.now();
+            save();
+            const st = sub.querySelector('#ed-status');
+            if (st) st.textContent = '已自动保存';
+          };
+          tInp.oninput = cInp.oninput = persistNote;
+          sub.querySelector('#ed-back').onclick = () => { persistNote(); renderNoteBookPage(book); };
+          sub.querySelector('#ed-del').onclick = () => {
+            book.notes = book.notes.filter((n) => n.id !== note.id);
+            save(); renderNoteBookPage(book); toast('已删除笔记');
+          };
+
+          const triggerOcr = () => {
+            persistNote();
+            openNoteOcrModal({
+              onApply: ({ text, imageUrl }) => {
+                if (!note.title.trim()) {
+                  note.title = text.split('\n')[0].trim().slice(0, 24);
+                }
+                const cur = note.content || '';
+                const sep = cur.trim().length ? '\n\n' : '';
+                note.content = cur + sep + text;
+                if (imageUrl) note.images.push(imageUrl);
+                note.updatedAt = Date.now();
+                book.updatedAt = Date.now();
+                save();
+                renderEditor();
+                toast('识图文字已写入笔记');
+              },
+            });
+          };
+          sub.querySelector('#ed-ocr').onclick = triggerOcr;
+          sub.querySelector('#fmt-ocr').onclick = triggerOcr;
+
+          sub.querySelectorAll('[data-del-idx]').forEach((btn) => btn.onclick = (e) => {
+            e.stopPropagation();
+            persistNote();
+            note.images.splice(Number(btn.dataset.delIdx), 1);
+            note.updatedAt = Date.now();
+            save();
+            renderEditor();
+          });
+          sub.querySelectorAll('[data-preview-idx]').forEach((box) => box.onclick = () => {
+            const src = note.images[Number(box.dataset.previewIdx)];
+            if (!src) return;
+            openModal(`
+              <div class="sheet-title"><span>书页原图对照</span><button class="text-btn" id="img-pv-close">关闭</button></div>
+              <img src="${src}" style="width:100%;max-height:70vh;object-fit:contain;border-radius:10px;border:1px solid var(--border);" />
+            `, (sh) => { sh.querySelector('#img-pv-close').onclick = closeModal; });
+          });
+
+          sub.querySelectorAll('[data-fmt]').forEach((btn) => btn.onclick = () => {
+            const p = cInp.selectionStart || 0;
+            cInp.value = cInp.value.slice(0, p) + btn.dataset.fmt + cInp.value.slice(p);
+            cInp.focus();
+            persistNote();
+          });
+        };
+
+        renderEditor();
+      }
+
+      /* 2. 密钥本表格页 */
+      function renderVaultPage(book, filter = 'all') {
+        const sub = document.getElementById('sub-page');
+        sub.classList.remove('hidden');
+        const all = book.secrets || [];
+        const unused = all.filter((s) => !s.used).length;
+        const used = all.length - unused;
+        const list = all.filter((s) => filter === 'all' || (filter === 'unused' ? !s.used : s.used));
+
+        sub.innerHTML = `
+          <div class="appbar">
+            <div class="appbar-left">
+              <button class="icon-btn" id="sub-back">‹</button>
+              <div>
+                <div class="appbar-title" style="font-size:17px;">${esc(book.title)}</div>
+                ${book.desc ? `<div class="appbar-sub">${esc(book.desc)}</div>` : ''}
+              </div>
+            </div>
+            <button class="icon-btn" id="sub-edit">⚙</button>
+          </div>
+          <div class="pill-row">
+            <button class="chip ${filter==='all'?'active':''}" data-vf="all">全部 (${all.length})</button>
+            <button class="chip ${filter==='unused'?'active':''}" data-vf="unused">未使用 (${unused})</button>
+            <button class="chip ${filter==='used'?'active':''}" data-vf="used">已使用 (${used})</button>
+          </div>
+          <div class="main-scroll">
+            <div class="vault-table">
+              <div class="vault-head">
+                <div class="v-col-sec">密钥 / 号码</div>
+                <div class="v-col-copy">复制</div>
+                <div class="v-col-chk">已用</div>
+                <div class="v-col-more">···</div>
+              </div>
+              ${list.length === 0 ? '<div style="padding:28px;text-align:center;color:var(--muted);font-size:13px;">暂无记录</div>' : list.map((s) => `
+                <div class="vault-row">
+                  <div class="v-col-sec">
+                    <div class="v-code ${s.used ? 'used' : ''}">${esc(maskPartial(s.secret, s.used))}</div>
+                    ${s.label ? `<div class="v-lbl">${esc(s.label)}</div>` : ''}
+                  </div>
+                  <div class="v-col-copy">${state.vaultClassic ? `<button class="mini-btn" data-copy="${s.id}">复制</button>` : `<button class="copy-icon-btn" title="复制密钥" aria-label="复制密钥" data-copy="${s.id}">${SVG_COPY}</button>`}</div>
+                  <div class="v-col-chk"><button class="chk-box ${state.vaultClassic ? 'sq' : ''} ${s.used ? 'on' : ''}" data-chk="${s.id}">${s.used ? (state.vaultClassic ? '✓' : SVG_CHECK) : ''}</button></div>
+                  <div class="v-col-more"><button class="icon-btn" style="width:28px;height:28px;" data-more="${s.id}">···</button></div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <button class="fab in-sub" id="v-add">+</button>
+        `;
+        sub.querySelector('#sub-back').onclick = closeSubPage;
+        sub.querySelector('#sub-edit').onclick = () => openBookForm(book);
+        sub.querySelectorAll('[data-vf]').forEach((b) => b.onclick = () => renderVaultPage(book, b.dataset.vf));
+        sub.querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => {
+          const item = all.find((x) => x.id === b.dataset.copy);
+          if (item) copyText(item.secret, '密钥');
+        });
+        sub.querySelectorAll('[data-chk]').forEach((b) => b.onclick = () => {
+          const item = all.find((x) => x.id === b.dataset.chk);
+          if (!item) return;
+          item.used = !item.used;
+          item.usedAt = item.used ? Date.now() : null;
+          book.updatedAt = Date.now();
+          save(); renderVaultPage(book, filter);
+        });
+        sub.querySelectorAll('[data-more]').forEach((b) => b.onclick = () => {
+          const item = all.find((x) => x.id === b.dataset.more);
+          if (!item) return;
+          openModal(`
+            <div class="sheet-title">${esc(item.label || '密钥记录详情')}</div>
+            <div class="card" style="background:var(--subtle);border:none;margin-bottom:10px;font-size:13px;">
+              <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span style="color:var(--muted);">放入时间</span><span>${fmtFull(item.createdAt)}</span></div>
+              <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted);">√ 选时间</span><span>${item.used && item.usedAt ? fmtFull(item.usedAt) : '尚未使用（未勾选 √）'}</span></div>
+            </div>
+            <button class="menu-row" id="v-plain">查看完整密钥明文</button>
+            <button class="menu-row danger" id="v-del">删除记录</button>
+          `, (sh) => {
+            sh.querySelector('#v-plain').onclick = () => {
+              sh.innerHTML = `<div class="handle"></div><div class="sheet-title">完整密钥</div><div class="card" style="font-family:monospace;word-break:break-all;margin-bottom:14px;">${esc(item.secret)}</div><button class="btn-primary" id="cp-close">复制并关闭</button>`;
+              sh.querySelector('#cp-close').onclick = () => { copyText(item.secret, '密钥'); closeModal(); };
+            };
+            sh.querySelector('#v-del').onclick = () => {
+              book.secrets = book.secrets.filter((x) => x.id !== item.id);
+              save(); closeModal(); renderVaultPage(book, filter); toast('已删除');
+            };
+          });
+        });
+        sub.querySelector('#v-add').onclick = () => {
+          openModal(`
+            <div class="sheet-title">添加密钥 / 卡密</div>
+            <textarea class="inp" id="v-inp" rows="3" placeholder="输入密钥（支持多行批量粘贴）"></textarea>
+            <input class="inp" id="v-lbl" placeholder="备注说明（可选）" />
+            <button class="btn-primary" id="v-save">添加到表格</button>
+          `, (sh) => {
+            sh.querySelector('#v-save').onclick = () => {
+              const lines = sh.querySelector('#v-inp').value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+              const lbl = sh.querySelector('#v-lbl').value.trim();
+              if (!lines.length) return;
+              book.secrets = book.secrets || [];
+              lines.reverse().forEach((sec) => book.secrets.unshift({ id: uid(), secret: sec, label: lbl, used: false, createdAt: Date.now(), usedAt: null }));
+              book.updatedAt = Date.now();
+              save(); closeModal(); renderVaultPage(book, filter);
+            };
+          });
+        };
+      }
+
+      /* 3. 账号本页面 */
+      function renderAccountPage(book, query = '') {
+        const sub = document.getElementById('sub-page');
+        sub.classList.remove('hidden');
+        const q = query.trim().toLowerCase();
+        const groups = (book.accounts || []).filter((g) => !q || (g.platform + g.siteUrl).toLowerCase().includes(q));
+
+        sub.innerHTML = `
+          <div class="appbar">
+            <div class="appbar-left">
+              <button class="icon-btn" id="sub-back">‹</button>
+              <div>
+                <div class="appbar-title" style="font-size:17px;">${esc(book.title)}</div>
+                ${book.desc ? `<div class="appbar-sub">${esc(book.desc)}</div>` : ''}
+              </div>
+            </div>
+            <button class="icon-btn" id="sub-edit">⚙</button>
+          </div>
+          <div class="search-wrap"><input class="search-input" id="acc-q" placeholder="搜索软件名或网址..." value="${esc(query)}" /></div>
+          <div class="main-scroll">
+            <div class="card-list">
+              ${groups.length === 0 ? '<div style="text-align:center;color:var(--muted);padding:48px 0;">暂无账号，点击右下角 + 添加</div>' : groups.map((g) => `
+                <div class="acc-card">
+                  <div class="acc-head">
+                    <span style="font-size:13.5px;font-weight:600;">${esc(g.siteUrl ? `${g.platform} · ${g.siteUrl}` : g.platform)}</span>
+                    <button class="text-btn" style="padding:2px 6px;font-size:12px;" data-add-cred="${g.id}">+ 加账号</button>
+                  </div>
+                  ${g.creds.map((c) => `
+                    <div class="acc-row">
+                      <div class="acc-half">
+                        <span class="acc-val">${esc(maskPartial(c.username))}</span>
+                        <button class="copy-icon-btn" title="复制账号" aria-label="复制账号" data-cu="${g.id}|${c.id}">${SVG_COPY}</button>
+                      </div>
+                      <div class="v-div"></div>
+                      <div class="acc-half">
+                        <span class="acc-val">${esc(maskPartial(c.password))}</span>
+                        <button class="copy-icon-btn" title="复制密码" aria-label="复制密码" data-cp="${g.id}|${c.id}">${SVG_COPY}</button>
+                      </div>
+                      <button class="icon-btn" style="width:28px;height:28px;" data-am="${g.id}|${c.id}">···</button>
+                    </div>
+                  `).join('')}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <button class="fab in-sub" id="acc-add">+</button>
+        `;
+        sub.querySelector('#sub-back').onclick = closeSubPage;
+        sub.querySelector('#sub-edit').onclick = () => openBookForm(book);
+        sub.querySelector('#acc-q').oninput = (e) => renderAccountPage(book, e.target.value);
+        sub.querySelectorAll('[data-cu]').forEach((b) => b.onclick = () => {
+          const [gid, cid] = b.dataset.cu.split('|');
+          const c = book.accounts.find((x) => x.id === gid)?.creds.find((y) => y.id === cid);
+          if (c) copyText(c.username, '账号');
+        });
+        sub.querySelectorAll('[data-cp]').forEach((b) => b.onclick = () => {
+          const [gid, cid] = b.dataset.cp.split('|');
+          const c = book.accounts.find((x) => x.id === gid)?.creds.find((y) => y.id === cid);
+          if (c) copyText(c.password, '密码');
+        });
+        sub.querySelectorAll('[data-add-cred]').forEach((b) => b.onclick = () => {
+          const grp = book.accounts.find((x) => x.id === b.dataset.addCred);
+          if (!grp) return;
+          openModal(`
+            <div class="sheet-title">为「${esc(grp.platform)}」添加账号</div>
+            <input class="inp" id="ac-u" placeholder="账号" />
+            <input class="inp" id="ac-p" placeholder="密码" />
+            <button class="btn-primary" id="ac-save">添加一行</button>
+          `, (sh) => {
+            sh.querySelector('#ac-save').onclick = () => {
+              const u = sh.querySelector('#ac-u').value.trim();
+              const p = sh.querySelector('#ac-p').value.trim();
+              if (!u || !p) return;
+              grp.creds.push({ id: uid(), username: u, password: p });
+              book.updatedAt = Date.now();
+              save(); closeModal(); renderAccountPage(book, query);
+            };
+          });
+        });
+        sub.querySelectorAll('[data-am]').forEach((b) => b.onclick = () => {
+          const [gid, cid] = b.dataset.am.split('|');
+          const grp = book.accounts.find((x) => x.id === gid);
+          const cred = grp?.creds.find((y) => y.id === cid);
+          if (!grp || !cred) return;
+          openModal(`
+            <div class="sheet-title">${esc(grp.platform)}</div>
+            <button class="menu-row" id="m-uu">更新账号</button>
+            <button class="menu-row" id="m-up">更新密码</button>
+            <button class="menu-row danger" id="m-del">删除</button>
+          `, (sh) => {
+            sh.querySelector('#m-uu').onclick = () => {
+              sh.innerHTML = `<div class="handle"></div><div class="sheet-title">更新账号</div><input class="inp" id="nu" value="${esc(cred.username)}" /><button class="btn-primary" id="ns">保存</button>`;
+              sh.querySelector('#ns').onclick = () => { const v = sh.querySelector('#nu').value.trim(); if (v) { cred.username = v; save(); closeModal(); renderAccountPage(book, query); } };
+            };
+            sh.querySelector('#m-up').onclick = () => {
+              sh.innerHTML = `<div class="handle"></div><div class="sheet-title">更新密码</div><input class="inp" id="np" value="${esc(cred.password)}" /><button class="btn-primary" id="ns">保存</button>`;
+              sh.querySelector('#ns').onclick = () => { const v = sh.querySelector('#np').value.trim(); if (v) { cred.password = v; save(); closeModal(); renderAccountPage(book, query); } };
+            };
+            sh.querySelector('#m-del').onclick = () => {
+              grp.creds = grp.creds.filter((y) => y.id !== cid);
+              if (grp.creds.length === 0) book.accounts = book.accounts.filter((x) => x.id !== gid);
+              save(); closeModal(); renderAccountPage(book, query); toast('已删除');
+            };
+          });
+        });
+        sub.querySelector('#acc-add').onclick = () => {
+          openModal(`
+            <div class="sheet-title">添加软件 / 网站账号</div>
+            <input class="inp" id="ng-p" placeholder="软件或平台名称（如 GitHub）" />
+            <input class="inp" id="ng-url" placeholder="网址（可选，如 github.com）" />
+            <input class="inp" id="ng-u" placeholder="账号" />
+            <input class="inp" id="ng-pw" placeholder="密码" />
+            <button class="btn-primary" id="ng-save">保存</button>
+          `, (sh) => {
+            sh.querySelector('#ng-save').onclick = () => {
+              const p = sh.querySelector('#ng-p').value.trim();
+              const url = sh.querySelector('#ng-url').value.trim();
+              const u = sh.querySelector('#ng-u').value.trim();
+              const pw = sh.querySelector('#ng-pw').value.trim();
+              if (!p || !u || !pw) return;
+              book.accounts = book.accounts || [];
+              book.accounts.unshift({ id: uid(), platform: p, siteUrl: url, creds: [{ id: uid(), username: u, password: pw }] });
+              book.updatedAt = Date.now();
+              save(); closeModal(); renderAccountPage(book, query);
+            };
+          });
+        };
+      }
+
+      /* 4. 记账本页面 */
+      function renderLedgerPage(book) {
+        const sub = document.getElementById('sub-page');
+        sub.classList.remove('hidden');
+        const entries = book.ledger || [];
+        const exp = entries.filter((e) => e.isExpense).reduce((s, e) => s + e.amount, 0);
+        const inc = entries.filter((e) => !e.isExpense).reduce((s, e) => s + e.amount, 0);
+        sub.innerHTML = `
+          <div class="appbar">
+            <div class="appbar-left">
+              <button class="icon-btn" id="sub-back">‹</button>
+              <span class="appbar-title" style="font-size:17px;">${esc(book.title)}</span>
+            </div>
+            <button class="icon-btn" id="sub-edit">⚙</button>
+          </div>
+          <div style="padding:4px 14px 10px;">
+            <div class="card" style="display:flex;justify-content:space-between;">
+              <div><div class="appbar-sub">总支出</div><div style="font-size:16px;font-weight:600;margin-top:2px;">¥${exp.toFixed(2)}</div></div>
+              <div><div class="appbar-sub">总收入</div><div style="font-size:16px;font-weight:600;margin-top:2px;">¥${inc.toFixed(2)}</div></div>
+              <div><div class="appbar-sub">结余</div><div style="font-size:16px;font-weight:600;margin-top:2px;">¥${(inc - exp).toFixed(2)}</div></div>
+            </div>
+          </div>
+          <div class="main-scroll">
+            <div class="card-list">
+              ${entries.map((e) => `
+                <div class="card" style="display:flex;align-items:center;gap:10px;">
+                  <span class="mini-btn">${esc(e.category)}</span>
+                  <div style="flex:1;min-width:0;">
+                    <div style="font-size:14px;font-weight:500;">${esc(e.remark || e.category)}</div>
+                    <div style="font-size:11px;color:var(--muted);">${fmtRel(e.createdAt)}</div>
+                  </div>
+                  <strong style="font-size:15px;color:${e.isExpense ? 'var(--text)' : 'var(--success)'};">${e.isExpense ? '-' : '+'}¥${e.amount.toFixed(2)}</strong>
+                  <button class="icon-btn" style="width:28px;height:28px;color:var(--muted);" data-ldel="${e.id}">✕</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <button class="fab fab-extended in-sub" id="led-add">+ 记一笔</button>
+        `;
+        sub.querySelector('#sub-back').onclick = closeSubPage;
+        sub.querySelector('#sub-edit').onclick = () => openBookForm(book);
+        sub.querySelectorAll('[data-ldel]').forEach((b) => b.onclick = () => {
+          book.ledger = book.ledger.filter((x) => x.id !== b.dataset.ldel);
+          save(); renderLedgerPage(book);
+        });
+        sub.querySelector('#led-add').onclick = () => {
+          let isExp = true;
+          openModal(`
+            <div class="sheet-title">记一笔</div>
+            <div class="pill-row" style="padding:0 0 10px;">
+              <button class="chip active" data-lt="1">支出</button>
+              <button class="chip" data-lt="0">收入</button>
+            </div>
+            <input class="inp" id="la" type="number" step="0.01" placeholder="金额（元）" />
+            <input class="inp" id="lc" value="餐饮" placeholder="分类（餐饮/交通/购物）" />
+            <input class="inp" id="lr" placeholder="备注（可选）" />
+            <button class="btn-primary" id="ls">保存</button>
+          `, (sh) => {
+            sh.querySelectorAll('[data-lt]').forEach((btn) => btn.onclick = () => {
+              isExp = btn.dataset.lt === '1';
+              sh.querySelectorAll('[data-lt]').forEach((x) => x.classList.toggle('active', x === btn));
+              sh.querySelector('#lc').value = isExp ? '餐饮' : '兼职';
+            });
+            sh.querySelector('#ls').onclick = () => {
+              const amt = parseFloat(sh.querySelector('#la').value);
+              if (!(amt > 0)) return;
+              book.ledger = book.ledger || [];
+              book.ledger.unshift({ id: uid(), amount: amt, isExpense: isExp, category: sh.querySelector('#lc').value.trim() || '其他', remark: sh.querySelector('#lr').value.trim(), createdAt: Date.now() });
+              book.updatedAt = Date.now();
+              save(); closeModal(); renderLedgerPage(book);
+            };
+          });
+        };
+      }
+
+      /* 5. 生活提醒本页面 */
+      function isDoneThisPeriod(r) {
+        if (!r.lastDoneAt) return false;
+        const d = new Date(r.lastDoneAt), now = new Date();
+        if (r.cycle === '单次') return true;
+        if (r.cycle === '每天') return d.toDateString() === now.toDateString();
+        if (r.cycle === '每月') return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+        return Math.abs(now - d) < 7 * 86400000;
+      }
+
+      function renderReminderPage(book, filter = 'all') {
+        const sub = document.getElementById('sub-page');
+        sub.classList.remove('hidden');
+        const all = book.reminders || [];
+        const doneCount = all.filter(isDoneThisPeriod).length;
+        const list = all.filter((r) => filter === 'all' || (filter === 'done' ? isDoneThisPeriod(r) : !isDoneThisPeriod(r)));
+
+        sub.innerHTML = `
+          <div class="appbar">
+            <div class="appbar-left">
+              <button class="icon-btn" id="sub-back">‹</button>
+              <div>
+                <div class="appbar-title" style="font-size:17px;">${esc(book.title)}</div>
+                ${book.desc ? `<div class="appbar-sub">${esc(book.desc)}</div>` : ''}
+              </div>
+            </div>
+            <button class="icon-btn" id="sub-edit">⚙</button>
+          </div>
+          <div class="pill-row">
+            <button class="chip ${filter==='all'?'active':''}" data-rf="all">全部 (${all.length})</button>
+            <button class="chip ${filter==='pending'?'active':''}" data-rf="pending">待打卡 (${all.length - doneCount})</button>
+            <button class="chip ${filter==='done'?'active':''}" data-rf="done">已完成 (${doneCount})</button>
+          </div>
+          <div class="main-scroll">
+            <div class="card-list">
+              ${list.map((r) => {
+                const done = isDoneThisPeriod(r);
+                return `
+                  <div class="card" style="display:flex;align-items:center;gap:8px;">
+                    <div style="flex:1;min-width:0;">
+                      <div style="font-size:14.5px;font-weight:600;${done ? 'color:var(--muted);' : ''}">${esc(r.title)}</div>
+                      <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${esc(r.cycle)} ${esc(r.time)}${r.streak ? ` · 已连续 ${r.streak} 次` : ''}${r.note ? ` · ${esc(r.note)}` : ''}</div>
+                    </div>
+                    <button class="mini-btn" data-sign="${r.id}" style="${done ? '' : 'background:var(--primary);color:var(--on-primary);'}padding:6px 12px;">${done ? '✓ 已签' : '签到'}</button>
+                    <button class="icon-btn" style="width:28px;height:28px;color:var(--muted);" data-rdel="${r.id}">🗑</button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+          <button class="fab in-sub" id="rem-add">+</button>
+        `;
+        sub.querySelector('#sub-back').onclick = closeSubPage;
+        sub.querySelector('#sub-edit').onclick = () => openBookForm(book);
+        sub.querySelectorAll('[data-rf]').forEach((b) => b.onclick = () => renderReminderPage(book, b.dataset.rf));
+        sub.querySelectorAll('[data-sign]').forEach((b) => b.onclick = () => {
+          const item = all.find((x) => x.id === b.dataset.sign);
+          if (!item) return;
+          if (isDoneThisPeriod(item)) {
+            item.lastDoneAt = null; item.streak = Math.max(0, item.streak - 1);
+          } else {
+            item.lastDoneAt = Date.now(); item.streak = (item.streak || 0) + 1;
+          }
+          book.updatedAt = Date.now();
+          save(); renderReminderPage(book, filter);
+        });
+        sub.querySelectorAll('[data-rdel]').forEach((b) => b.onclick = () => {
+          book.reminders = book.reminders.filter((x) => x.id !== b.dataset.rdel);
+          save(); renderReminderPage(book, filter);
+        });
+        sub.querySelector('#rem-add').onclick = () => {
+          let cyc = '每天';
+          openModal(`
+            <div class="sheet-title">添加生活提醒 / 软件签到</div>
+            <input class="inp" id="rt" placeholder="提醒内容（如：B站每日签到）" />
+            <div class="pill-row" style="padding:0 0 10px;">
+              ${['每天','每周','每月','单次'].map((c) => `<button class="chip ${c===cyc?'active':''}" data-rc="${c}">${c}</button>`).join('')}
+            </div>
+            <input class="inp" id="rtime" value="09:00" placeholder="提醒时间（如 09:00）" />
+            <input class="inp" id="rn" placeholder="备注（可选）" />
+            <button class="btn-primary" id="rs">添加提醒</button>
+          `, (sh) => {
+            sh.querySelectorAll('[data-rc]').forEach((btn) => btn.onclick = () => {
+              cyc = btn.dataset.rc;
+              sh.querySelectorAll('[data-rc]').forEach((x) => x.classList.toggle('active', x === btn));
+            });
+            sh.querySelector('#rs').onclick = () => {
+              const t = sh.querySelector('#rt').value.trim();
+              if (!t) return;
+              book.reminders = book.reminders || [];
+              book.reminders.unshift({ id: uid(), title: t, cycle: cyc, time: sh.querySelector('#rtime').value.trim(), note: sh.querySelector('#rn').value.trim(), streak: 0, lastDoneAt: null });
+              book.updatedAt = Date.now();
+              save(); closeModal(); renderReminderPage(book, filter);
+            };
+          });
+        };
+      }
+
+      /* ================= 渲染课程表 ================= */
+      function isCourseActive(c, w) {
+        if (c.overrides && c.overrides[w] && c.overrides[w].cancelled) return false;
+        if (w < c.startW || w > c.endW) return false;
+        if (c.parity === 'odd') return w % 2 === 1;
+        if (c.parity === 'even') return w % 2 === 0;
+        return true;
+      }
+
+      function renderSchedule() {
+        const wk = state.currentWeek;
+        const now = new Date();
+        const jsDay = now.getDay() === 0 ? 7 : now.getDay();
+        const todayCount = state.courses.filter((c) => c.weekday === jsDay && isCourseActive(c, wk)).length;
+        document.getElementById('week-title-txt').textContent = `第 ${wk} 周 ▾`;
+        document.getElementById('week-sub-txt').textContent = `${now.getMonth()+1}月 · 今日 ${todayCount} 节课`;
+
+        // 下一节课提示
+        const strip = document.getElementById('next-class-strip');
+        const nextCourse = state.courses.find((c) => c.weekday === jsDay && isCourseActive(c, wk));
+        if (nextCourse) {
+          strip.classList.remove('hidden');
+          const loc = (nextCourse.overrides?.[wk]?.loc) || nextCourse.loc;
+          strip.innerHTML = `<span>🕒 今日课程 ${SECTION_TIMES[nextCourse.start-1]} · ${esc(nextCourse.name)} ${loc ? '@'+esc(loc) : ''}</span><span>›</span>`;
+          strip.onclick = () => openCourseDetail(nextCourse);
+        } else {
+          strip.classList.add('hidden');
+        }
+
+        const dayCount = state.showWeekend ? 7 : 5;
+        const monday = new Date(now);
+        monday.setDate(now.getDate() - (jsDay - 1));
+        const dayNames = ['一','二','三','四','五','六','日'];
+
+        const head = document.getElementById('wk-head');
+        head.innerHTML = `<div class="wk-axis">${now.getMonth()+1}月</div>` + Array.from({ length: dayCount }, (_, i) => {
+          const d = new Date(monday); d.setDate(monday.getDate() + i);
+          const isToday = jsDay === i + 1;
+          return `<div class="wk-day"><div class="wk-pill ${isToday ? 'today' : ''}"><div style="font-size:11px;font-weight:500;">${dayCount===7 ? dayNames[i] : '周'+dayNames[i]}</div><div style="font-size:9.5px;opacity:.7;">${d.getDate()}</div></div></div>`;
+        }).join('');
+
+        const grid = document.getElementById('wk-grid');
+        grid.innerHTML = Array.from({ length: 10 }, (_, i) => `
+          <div class="sec-row ${i===3||i===7 ? 'brk' : ''}">
+            <div class="sec-num"><strong>${i+1}</strong><span>${SECTION_TIMES[i]}</span></div>
+          </div>
+        `).join('');
+
+        const containerWidth = grid.clientWidth || 376;
+        const colW = (containerWidth - 38) / dayCount;
+        const list = state.courses
+          .filter((c) => c.weekday <= dayCount && (state.showNonWeek || isCourseActive(c, wk)))
+          .sort((a, b) => (isCourseActive(a, wk) ? 1 : 0) - (isCourseActive(b, wk) ? 1 : 0));
+
+        list.forEach((c) => {
+          const active = isCourseActive(c, wk);
+          const cancelled = !!(c.overrides && c.overrides[wk] && c.overrides[wk].cancelled);
+          const loc = (c.overrides && c.overrides[wk] && c.overrides[wk].loc) || c.loc;
+          const st = COURSE_COLORS[c.color % COURSE_COLORS.length];
+          const div = document.createElement('div');
+          div.className = `c-block ${active ? '' : 'dimmed'}`;
+          div.style.top = `${(c.start - 1) * 52 + 2}px`;
+          div.style.left = `${38 + (c.weekday - 1) * colW + 2}px`;
+          div.style.width = `${colW - 4}px`;
+          div.style.height = `${(c.end - c.start + 1) * 52 - 4}px`;
+          if (active) {
+            div.style.background = st.bg;
+            div.style.borderColor = st.border;
+            div.style.color = st.title;
+          }
+          div.innerHTML = `
+            ${!active ? `<div style="font-size:8px;">${cancelled ? '已停课' : '非本周'}</div>` : ''}
+            <div class="c-block-t" style="${cancelled ? 'text-decoration:line-through;' : ''}">${esc(c.name)}</div>
+            ${loc ? `<div class="c-block-l">@${esc(loc)}</div>` : ''}
+          `;
+          div.onclick = () => openCourseDetail(c);
+          grid.appendChild(div);
+        });
+      }
+
+      function openCourseDetail(c) {
+        const wk = state.currentWeek;
+        const remText = c.muted ? '已静音' : `课前${state.reminderMinutes}分`;
+        const loc = (c.overrides?.[wk]?.loc) || c.loc;
+        openModal(`
+          <div class="sheet-title">
+            <span>${esc(c.name)}</span>
+            <button class="chip" id="cd-rem">🔔 ${remText}</button>
+          </div>
+          <div style="font-size:13px;color:var(--muted);line-height:1.8;margin-bottom:14px;">
+            <div>🕒 周${['一','二','三','四','五','六','日'][c.weekday-1]} ${c.start}-${c.end}节（${SECTION_TIMES[c.start-1]}）</div>
+            <div>📅 ${c.startW}-${c.endW}周${c.parity==='odd'?'(单周)':c.parity==='even'?'(双周)':''}</div>
+            ${loc ? `<div>📍 ${esc(loc)}</div>` : ''}
+            ${c.teacher ? `<div>👤 ${esc(c.teacher)}</div>` : ''}
+          </div>
+          <div style="display:flex;gap:8px;margin-bottom:10px;">
+            <button class="btn-primary" id="cd-book">📖 打开笔记本</button>
+            <button class="btn-outline" id="cd-hw">📝 记作业/DDL</button>
+          </div>
+          <div style="display:flex;justify-content:space-around;">
+            <button class="text-btn" id="cd-ov">本周调课/停课</button>
+            <button class="text-btn" style="color:var(--danger);" id="cd-del">删除课程</button>
+          </div>
+        `, (sh) => {
+          sh.querySelector('#cd-rem').onclick = () => { c.muted = !c.muted; save(); closeModal(); openCourseDetail(c); };
+          sh.querySelector('#cd-book').onclick = () => {
+            let b = state.notebooks.find((x) => x.id === c.linkedId || x.title === c.name);
+            if (!b) {
+              b = { id: uid(), type: 'note', title: c.name, tag: '课程', desc: loc || '课程笔记', theme: 'blue', pinned: false, updatedAt: Date.now(), notes: [] };
+              state.notebooks.unshift(b);
+            }
+            c.linkedId = b.id; save(); closeModal(); openBook(b.id);
+          };
+          sh.querySelector('#cd-hw').onclick = () => {
+            sh.innerHTML = `<div class="handle"></div><div class="sheet-title">记作业 / DDL</div><input class="inp" id="hw-t" value="[${esc(c.name)}] " /><input class="inp" id="hw-d" placeholder="截止时间（如 周五18:00）" /><button class="btn-primary" id="hw-s">添加到待办</button>`;
+            sh.querySelector('#hw-s').onclick = () => {
+              const t = sh.querySelector('#hw-t').value.trim();
+              if (!t) return;
+              state.todos.unshift({ id: uid(), title: t, due: sh.querySelector('#hw-d').value.trim(), rem: '今晚20:00', done: false });
+              save(); closeModal(); renderTodos(); toast('已添加到待办');
+            };
+          };
+          sh.querySelector('#cd-ov').onclick = () => {
+            const cur = c.overrides?.[wk] || { cancelled: false, loc: '' };
+            sh.innerHTML = `
+              <div class="handle"></div>
+              <div class="sheet-title">第 ${wk} 周临时调整</div>
+              <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:14px;"><input type="checkbox" id="ov-c" ${cur.cancelled?'checked':''}/> 第 ${wk} 周停课</label>
+              <input class="inp" id="ov-l" value="${esc(cur.loc)}" placeholder="第 ${wk} 周临时教室（留空用原教室）" />
+              <button class="btn-primary" id="ov-s">保存本周调整</button>
+            `;
+            sh.querySelector('#ov-s').onclick = () => {
+              c.overrides = c.overrides || {};
+              c.overrides[wk] = { cancelled: sh.querySelector('#ov-c').checked, loc: sh.querySelector('#ov-l').value.trim() };
+              save(); closeModal(); renderSchedule();
+            };
+          };
+          sh.querySelector('#cd-del').onclick = () => {
+            state.courses = state.courses.filter((x) => x.id !== c.id);
+            save(); closeModal(); renderSchedule(); toast('已删除课程');
+          };
+        });
+      }
+
+      /* ================= 渲染待办 ================= */
+      function renderTodos() {
+        const pending = state.todos.filter((t) => !t.done).length;
+        document.getElementById('todo-pending-txt').textContent = `${pending} 项未完成`;
+        const listEl = document.getElementById('todo-list');
+        if (state.todos.length === 0) {
+          listEl.innerHTML = '<div style="text-align:center;color:var(--muted);padding:48px 16px;font-size:13px;">暂无待办，可在上方输入或直接点「添加」新建</div>';
+          return;
+        }
+        listEl.innerHTML = state.todos.map((t) => `
+          <div class="card" style="display:flex;align-items:center;gap:10px;cursor:pointer;" data-trow="${t.id}">
+            <button class="chk-box ${t.done ? 'on' : ''}">${t.done ? SVG_CHECK : ''}</button>
+            <div style="flex:1;font-size:14px;${t.done ? 'color:var(--muted);text-decoration:line-through;' : ''}">${esc(t.title)}</div>
+            ${t.rem ? `<span class="mini-btn" style="color:var(--accent);">🔔 ${esc(t.rem)}</span>` : ''}
+            ${t.due ? `<span class="mini-btn">${esc(t.due)}</span>` : ''}
+            <button class="icon-btn" style="width:26px;height:26px;color:var(--muted);" data-tdel="${t.id}">✕</button>
+          </div>
+        `).join('');
+        document.querySelectorAll('[data-trow]').forEach((el) => el.onclick = (e) => {
+          const delId = e.target.closest('[data-tdel]')?.dataset.tdel;
+          if (delId) {
+            state.todos = state.todos.filter((x) => x.id !== delId);
+          } else {
+            const item = state.todos.find((x) => x.id === el.dataset.trow);
+            if (item) item.done = !item.done;
+          }
+          save(); renderTodos();
+        });
+      }
+
+      /* ================= 绑定主界面事件 ================= */
+      document.querySelectorAll('.nav-btn').forEach((btn) => btn.onclick = () => {
+        state.tab = btn.dataset.tab;
+        document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        ['shelf', 'schedule', 'todo'].forEach((t) => document.getElementById(`tab-${t}`).classList.toggle('hidden', state.tab !== t));
+        if (state.tab === 'schedule') { syncAutoWeek(); renderSchedule(); }
+        if (state.tab === 'todo') renderTodos();
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          syncAutoWeek();
+          if (state.tab === 'schedule') renderSchedule();
+        }
+      });
+
+      document.getElementById('theme-btn').onclick = () => {
+        state.dark = !state.dark;
+        if (state.dark) document.documentElement.setAttribute('data-theme', 'dark');
+        else document.documentElement.removeAttribute('data-theme');
+        applyWallpaper();
+        save();
+      };
+      document.getElementById('toggle-search-btn').onclick = () => {
+        const w = document.getElementById('shelf-search-wrap');
+        w.classList.toggle('hidden');
+        if (!w.classList.contains('hidden')) document.getElementById('shelf-search-input').focus();
+      };
+      document.getElementById('shelf-search-input').oninput = (e) => { state.shelfQuery = e.target.value; renderShelf(); };
+      document.querySelectorAll('[data-shelf-filter]').forEach((b) => b.onclick = () => {
+        state.shelfFilter = b.dataset.shelfFilter;
+        document.querySelectorAll('[data-shelf-filter]').forEach((x) => x.classList.toggle('active', x === b));
+        renderShelf();
+      });
+      document.getElementById('shelf-sort-select').onchange = (e) => { state.shelfSort = e.target.value; renderShelf(); };
+
+      document.getElementById('week-picker-trigger').onclick = () => {
+        openModal(`
+          <div class="sheet-title">切换周次（当前第 ${state.currentWeek} 周）</div>
+          <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;">
+            ${Array.from({length:20}, (_, i) => `<button class="chip ${i+1===state.currentWeek?'active':''}" data-wk="${i+1}">第${i+1}周</button>`).join('')}
+          </div>
+        `, (sh) => {
+          sh.querySelectorAll('[data-wk]').forEach((b) => b.onclick = () => {
+            state.currentWeek = Number(b.dataset.wk);
+            state.lastWeekMonday = mondayYmdOf();
+            save(); closeModal(); renderSchedule();
+          });
+        });
+      };
+
+      function parseScheduleInput(rawText) {
+        const trimmed = (rawText || '').trim();
+        if (!trimmed) return [];
+        if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+          try {
+            const cleaned = trimmed.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+            const parsed = JSON.parse(cleaned);
+            const arr = Array.isArray(parsed) ? parsed : (parsed.courses || []);
+            return arr.filter((x) => x && x.name).map((x, idx) => ({
+              id: uid(),
+              name: String(x.name).trim(),
+              weekday: Math.min(7, Math.max(1, Number(x.weekday) || 1)),
+              start: Math.min(10, Math.max(1, Number(x.startSection || x.start) || 1)),
+              end: Math.min(10, Math.max(1, Number(x.endSection || x.end || x.startSection || x.start) || 2)),
+              startW: Number(x.startWeek || x.startW) || 1,
+              endW: Number(x.endWeek || x.endW) || 16,
+              parity: ['odd', 'even', 'all'].includes(x.parity) ? x.parity : 'all',
+              loc: String(x.location || x.loc || '').trim(),
+              teacher: String(x.teacher || '').trim(),
+              color: (state.courses.length + idx) % 6,
+              linkedId: null,
+              muted: false,
+              overrides: {},
+            }));
+          } catch {}
+        }
+
+        const wkMap = {'周一':1,'星期一':1,'周二':2,'星期二':2,'周三':3,'星期三':3,'周四':4,'星期四':4,'周五':5,'星期五':5,'周六':6,'星期六':6,'周日':7,'周天':7,'星期日':7};
+        const out = [];
+        trimmed.split(/\r?\n/).forEach((rawLine, idx) => {
+          const line = rawLine.trim();
+          if (!line || line.startsWith('#')) return;
+          const parts = line.split(/[|｜,，\t]+/).map((s) => s.trim()).filter(Boolean);
+          let name = '', wd = 1, s1 = 1, s2 = 2, sw = 1, ew = 16, parity = 'all', loc = '', teacher = '';
+          const parseTokens = (tokens) => {
+            tokens.forEach((p) => {
+              for (const [k, v] of Object.entries(wkMap)) if (p.includes(k)) wd = v;
+              const wm = p.match(/(\d{1,2})\s*[-~至到]\s*(\d{1,2})\s*周/);
+              if (wm) {
+                sw = Number(wm[1]); ew = Number(wm[2]);
+                if (p.includes('单')) parity = 'odd';
+                else if (p.includes('双')) parity = 'even';
+                return;
+              }
+              const sm = p.match(/(\d{1,2})\s*[-~至到]\s*(\d{1,2})\s*节?/);
+              if (sm && !p.includes('周')) { s1 = Number(sm[1]); s2 = Number(sm[2]); return; }
+              const singleSec = p.match(/第?\s*(\d{1,2})\s*节/);
+              if (singleSec) { s1 = s2 = Number(singleSec[1]); return; }
+              if (Object.keys(wkMap).some((k) => p.includes(k))) return;
+              if (!loc && !p.includes('老师') && !p.includes('教授')) loc = p;
+              else if (!teacher) teacher = p;
+            });
+          };
+          if (parts.length >= 2) {
+            name = parts[0];
+            parseTokens(parts.slice(1));
+          } else {
+            const tokens = line.split(/\s+/);
+            name = tokens[0] || '';
+            parseTokens(tokens.slice(1));
+          }
+          if (!name) return;
+          out.push({
+            id: uid(), name, weekday: wd,
+            start: Math.min(10, Math.max(1, s1)),
+            end: Math.min(10, Math.max(s1, s2)),
+            startW: sw, endW: ew, parity, loc, teacher,
+            color: (state.courses.length + idx) % 6,
+            linkedId: null, muted: false, overrides: {},
+          });
+        });
+        return out;
+      }
+
+      function parseIcsSchedule(icsText) {
+        const blocks = icsText.split(/BEGIN:VEVENT/i).slice(1);
+        const courses = [];
+        blocks.forEach((blk, idx) => {
+          const sum = (blk.match(/SUMMARY[^:]*:([^\r\n]+)/i)?.[1] || '').trim();
+          const loc = (blk.match(/LOCATION[^:]*:([^\r\n]+)/i)?.[1] || '').trim();
+          const dtStart = blk.match(/DTSTART[^:]*:(\d{8})T(\d{2})(\d{2})/i);
+          if (!sum || !dtStart) return;
+          const y = Number(dtStart[1].slice(0,4)), m = Number(dtStart[1].slice(4,6)) - 1, d = Number(dtStart[1].slice(6,8));
+          const wd = (new Date(y, m, d).getDay() || 7);
+          const hh = Number(dtStart[2]);
+          const start = hh < 9 ? 1 : hh < 11 ? 3 : hh < 15 ? 5 : hh < 17 ? 7 : 9;
+          courses.push({
+            id: uid(), name: sum, weekday: wd, start, end: Math.min(10, start + 1),
+            startW: 1, endW: 16, parity: 'all', loc, teacher: '',
+            color: (state.courses.length + idx) % 6, linkedId: null, muted: false, overrides: {},
+          });
+        });
+        return courses;
+      }
+
+      function generateSampleTimetableDataUrl() {
+        const c = document.createElement('canvas');
+        c.width = 920; c.height = 680;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, c.width, c.height);
+
+        const leftW = 90;
+        const topH = 74;
+        const cols = 5;
+        const rows = 8;
+        const colW = (c.width - leftW) / cols;
+        const rowH = (c.height - topH) / rows;
+
+        ctx.fillStyle = '#f3f4f6';
+        ctx.fillRect(0, 0, c.width, topH);
+        ctx.strokeStyle = '#d1d5db';
+        ctx.lineWidth = 2;
+        for (let i = 0; i <= cols; i++) {
+          ctx.beginPath(); ctx.moveTo(leftW + i * colW, 0); ctx.lineTo(leftW + i * colW, c.height); ctx.stroke();
+        }
+        for (let r = 0; r <= rows; r++) {
+          ctx.beginPath(); ctx.moveTo(0, topH + r * rowH); ctx.lineTo(c.width, topH + r * rowH); ctx.stroke();
+        }
+
+        ctx.fillStyle = '#111827';
+        ctx.font = 'bold 26px "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ['周一', '周二', '周三', '周四', '周五'].forEach((d, i) => {
+          ctx.fillText(d, leftW + (i + 0.5) * colW, topH / 2);
+        });
+        ctx.font = 'bold 22px sans-serif';
+        for (let r = 0; r < rows; r++) {
+          ctx.fillText(String(r + 1), leftW / 2, topH + (r + 0.5) * rowH);
+        }
+
+        const sampleCells = [
+          { col: 0, s: 0, e: 2, bg: '#eff6ff', name: '高等数学', loc: '教A102' },
+          { col: 1, s: 2, e: 4, bg: '#f0fdfa', name: '大学英语', loc: '外语204' },
+          { col: 2, s: 4, e: 6, bg: '#f5f3ff', name: '数据结构', loc: '信息301' },
+          { col: 4, s: 0, e: 2, bg: '#fffbeb', name: '大学物理', loc: '理科108' },
+        ];
+        sampleCells.forEach((cell) => {
+          const x = leftW + cell.col * colW + 8;
+          const y = topH + cell.s * rowH + 8;
+          const w = colW - 16;
+          const h = (cell.e - cell.s) * rowH - 16;
+          ctx.fillStyle = cell.bg;
+          ctx.fillRect(x, y, w, h);
+          ctx.strokeStyle = '#9ca3af';
+          ctx.strokeRect(x, y, w, h);
+          ctx.fillStyle = '#111827';
+          ctx.font = 'bold 24px "Microsoft YaHei", sans-serif';
+          ctx.fillText(cell.name, x + w / 2, y + h * 0.36);
+          ctx.font = '20px "Microsoft YaHei", sans-serif';
+          ctx.fillText(cell.loc, x + w / 2, y + h * 0.68);
+        });
+        return c.toDataURL('image/png');
+      }
+
+      function loadTesseractScript() {
+        if (window.Tesseract) return Promise.resolve(window.Tesseract);
+        return new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+          s.onload = () => resolve(window.Tesseract);
+          s.onerror = () => reject(new Error('OCR 组件加载失败'));
+          document.head.appendChild(s);
+        });
+      }
+
+      function parseScheduleFromOcrWords(words, imgW, imgH) {
+        const rawWords = (words || [])
+          .map((w) => ({
+            text: (w.text || '').replace(/\s+/g, '').trim(),
+            x0: w.bbox.x0, y0: w.bbox.y0, x1: w.bbox.x1, y1: w.bbox.y1,
+            cx: (w.bbox.x0 + w.bbox.x1) / 2, cy: (w.bbox.y0 + w.bbox.y1) / 2,
+          }))
+          .filter((w) => w.text.length > 0);
+
+        // 先按同一水平行 + 相近 X 间距把单个字词拼成单元格内短语（绝不跨列拼接）
+        rawWords.sort((a, b) => a.cy - b.cy || a.x0 - b.x0);
+        const maxWordGap = imgW * 0.045;
+        const segments = [];
+        rawWords.forEach((w) => {
+          const sameLine = segments.find(
+            (s) => Math.abs(s.cy - w.cy) < Math.max(14, imgH * 0.025) && (w.x0 - s.x1) >= -4 && (w.x0 - s.x1) <= maxWordGap
+          );
+          if (sameLine) {
+            sameLine.text += w.text;
+            sameLine.x1 = Math.max(sameLine.x1, w.x1);
+            sameLine.y0 = Math.min(sameLine.y0, w.y0);
+            sameLine.y1 = Math.max(sameLine.y1, w.y1);
+            sameLine.cx = (sameLine.x0 + sameLine.x1) / 2;
+            sameLine.cy = (sameLine.y0 + sameLine.y1) / 2;
+          } else {
+            segments.push({ ...w });
+          }
+        });
+
+        const dayTokens = [
+          { wd: 1, re: /周一|星期一|^一$/ },
+          { wd: 2, re: /周二|星期二|^二$/ },
+          { wd: 3, re: /周三|星期三|^三$/ },
+          { wd: 4, re: /周四|星期四|^四$/ },
+          { wd: 5, re: /周五|星期五|^五$/ },
+          { wd: 6, re: /周六|星期六|^六$/ },
+          { wd: 7, re: /周日|周天|星期日|^日$/ },
+        ];
+
+        const colMap = new Map();
+        let headerBottom = imgH * 0.1;
+        segments.filter((l) => l.cy < imgH * 0.22).forEach((l) => {
+          dayTokens.forEach((dt) => {
+            if (dt.re.test(l.text) && !colMap.has(dt.wd)) {
+              colMap.set(dt.wd, l.cx);
+              headerBottom = Math.max(headerBottom, l.y1 + 6);
+            }
+          });
+        });
+
+        const hasWeekendCols = colMap.has(6) || colMap.has(7);
+        const totalCols = hasWeekendCols ? 7 : 5;
+        const leftColX = colMap.size >= 2 ? Math.min(...colMap.values()) : imgW * 0.16;
+        const axisRight = Math.max(imgW * 0.08, leftColX - (imgW - leftColX) / (totalCols * 2));
+        const bodyColW = (imgW - axisRight) / totalCols;
+
+        const findWeekday = (cx) => {
+          if (colMap.size >= 3) {
+            let bestWd = 1, bestDist = Infinity;
+            colMap.forEach((colX, wd) => {
+              const d = Math.abs(cx - colX);
+              if (d < bestDist) { bestDist = d; bestWd = wd; }
+            });
+            return bestWd;
+          }
+          return Math.min(totalCols, Math.max(1, Math.floor((cx - axisRight) / bodyColW) + 1));
+        };
+
+        const rowAnchors = [];
+        segments.filter((l) => l.cx < axisRight && l.cy > headerBottom).forEach((l) => {
+          const m = l.text.match(/^(\d{1,2})$/);
+          if (m) {
+            const sec = Number(m[1]);
+            if (sec >= 1 && sec <= 10) rowAnchors.push({ sec, cy: l.cy });
+          }
+        });
+        const maxSec = Math.max(8, ...rowAnchors.map((r) => r.sec));
+        const bodyH = Math.max(100, imgH - headerBottom);
+        const estRowH = bodyH / maxSec;
+
+        const yToSection = (y) => {
+          if (rowAnchors.length >= 4) {
+            let bestSec = 1, bestD = Infinity;
+            rowAnchors.forEach((r) => {
+              const d = Math.abs(y - r.cy);
+              if (d < bestD) { bestD = d; bestSec = r.sec; }
+            });
+            return bestSec;
+          }
+          return Math.min(10, Math.max(1, Math.floor((y - headerBottom) / estRowH) + 1));
+        };
+
+        const bodySegments = segments
+          .filter((l) => l.y0 >= headerBottom && l.cx >= axisRight)
+          .map((l) => ({ ...l, wd: findWeekday(l.cx) }))
+          .sort((a, b) => a.wd - b.wd || a.y0 - b.y0);
+
+        const cells = [];
+        bodySegments.forEach((l) => {
+          const prev = cells[cells.length - 1];
+          if (prev && prev.wd === l.wd && (l.y0 - prev.y1) < estRowH * 0.9) {
+            prev.y1 = Math.max(prev.y1, l.y1);
+            prev.texts.push(l.text);
+          } else {
+            cells.push({ wd: l.wd, y0: l.y0, y1: l.y1, texts: [l.text] });
+          }
+        });
+
+        return cells.map((cell, idx) => {
+          const cleanedTexts = cell.texts.map((t) => t.trim()).filter((t) => t.length >= 2);
+          const locIdx = cleanedTexts.findIndex((t) => /^[@＠]|[A-Za-z]?\d{3,4}|楼|室|场|馆/.test(t));
+          const loc = locIdx > 0 ? cleanedTexts[locIdx].replace(/^[@＠]/, '') : '';
+          const name = cleanedTexts[0] || cell.texts[0] || '';
+          const s1 = yToSection(cell.y0);
+          const s2 = Math.max(s1 + 1, yToSection(cell.y1));
+          return {
+            id: uid(), name, weekday: cell.wd,
+            start: Math.min(10, s1), end: Math.min(10, s2),
+            startW: 1, endW: 16, parity: 'all', loc, teacher: '',
+            color: (state.courses.length + idx) % 6, linkedId: null, muted: false, overrides: {},
+          };
+        }).filter((c) => c.name && c.name.length >= 2);
+      }
+
+      document.getElementById('import-schedule-btn').onclick = () => {
+        const sample = '线性代数 | 周一 3-4节 | 教B-102 | 刘老师 | 1-16周\n计算机网络 | 周二 1-2节 | 信息405 | 周老师 | 1-16周(单)\n周日研讨课 | 周日 5-6节 | 综C201 | 1-12周';
+        let mode = 'text';
+        let imgPreviewUrl = '';
+        let draftText = '';
+
+        const runImageOcr = async (dataUrl, btnEl, statusEl) => {
+          try {
+            statusEl.textContent = '正在加载本地免密钥 OCR 引擎...';
+            btnEl.disabled = true;
+            const Tesseract = await loadTesseractScript();
+            statusEl.textContent = '正在识别图片中的课程与格子位置...';
+            const img = new Image();
+            await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = dataUrl; });
+            const worker = await Tesseract.createWorker('chi_sim+eng');
+            const ret = await worker.recognize(dataUrl);
+            await worker.terminate();
+            const recognized = parseScheduleFromOcrWords(ret.data.words, img.width, img.height);
+            if (!recognized.length) {
+              statusEl.textContent = '未识别到标准课表格子，请换一张清晰课表截图，或使用文本/.ics导入';
+              btnEl.disabled = false;
+              return;
+            }
+            draftText = JSON.stringify(recognized.map((c) => ({
+              name: c.name, weekday: c.weekday, startSection: c.start, endSection: c.end,
+              location: c.loc, startWeek: c.startW, endWeek: c.endW, parity: c.parity
+            })), null, 2);
+            mode = 'text';
+            renderImportModal();
+            toast(`免密钥识别成功：共 ${recognized.length} 门课程`);
+          } catch (err) {
+            statusEl.textContent = '识别失败（首次使用需联网拉取 OCR 字库），请重试或用文本/.ics导入';
+            btnEl.disabled = false;
+          }
+        };
+
+        const renderImportModal = () => {
+          const parsedPreview = parseScheduleInput(draftText);
+          openModal(`
+            <div class="sheet-title">
+              <span>导入课表</span>
+              <button class="text-btn" id="imp-ex">${mode === 'text' ? '填入示例' : '关闭'}</button>
+            </div>
+            <div class="pill-row" style="padding:0 0 12px;">
+              <button class="chip ${mode==='text'?'active':''}" data-im="text">文本 / .ics 导入</button>
+              <button class="chip ${mode==='photo'?'active':''}" data-im="photo">📷 拍照 / 截图识别</button>
+            </div>
+            ${mode === 'text' ? `
+              <textarea class="inp" id="imp-txt" rows="5" placeholder="每行一门课，支持空格或 | 分隔，例如：&#10;高等数学 | 周一 1-2节 | 教A-203 | 1-16周&#10;大学英语 周二 3-4节 博学105">${esc(draftText)}</textarea>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <span id="imp-stat" style="font-size:12px;color:var(--accent);">${parsedPreview.length ? `已识别 ${parsedPreview.length} 门课程` : '也可直接导入 .ics 课表文件'}</span>
+                <button class="text-btn" id="imp-ics-btn" style="font-size:12px;padding:2px 6px;">导入 .ics 文件</button>
+                <input type="file" id="imp-ics-file" accept=".ics,text/calendar" class="hidden" />
+              </div>
+              <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:12px;"><input type="checkbox" id="imp-nb" /> 同时在书架创建同名课程笔记本</label>
+              <button class="btn-primary" id="imp-go">${parsedPreview.length ? `确认导入 (${parsedPreview.length} 门)` : '确认导入'}</button>
+            ` : `
+              <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:10px;">
+                无需填写任何密钥，直接选择课表截图或点击下方生成一张测试课表图片即可自动识别导入。
+              </div>
+              <input type="file" id="imp-file" accept="image/*" class="inp" style="padding:8px;" />
+              ${imgPreviewUrl ? `<img src="${imgPreviewUrl}" style="width:100%;max-height:150px;object-fit:contain;border-radius:8px;margin-bottom:8px;border:1px solid var(--border);" />` : ''}
+              <div id="ocr-status" style="font-size:12px;color:var(--accent);margin-bottom:10px;"></div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn-outline" id="imp-gen-sample" style="flex:1;">生成测试课表图</button>
+                <button class="btn-primary" id="imp-ocr" style="flex:1;">开始识别</button>
+              </div>
+            `}
+          `, (sh) => {
+            sh.querySelectorAll('[data-im]').forEach((b) => b.onclick = () => { mode = b.dataset.im; renderImportModal(); });
+            if (mode === 'text') {
+              const txtEl = sh.querySelector('#imp-txt');
+              const statEl = sh.querySelector('#imp-stat');
+              const goBtn = sh.querySelector('#imp-go');
+              const updatePreview = () => {
+                draftText = txtEl.value;
+                const list = parseScheduleInput(draftText);
+                statEl.textContent = list.length ? `已识别 ${list.length} 门课程：${list.map((c)=>c.name).join('、')}` : '也可直接导入 .ics 课表文件';
+                goBtn.textContent = list.length ? `确认导入 (${list.length} 门)` : '确认导入';
+              };
+              txtEl.oninput = updatePreview;
+              sh.querySelector('#imp-ex').onclick = () => { txtEl.value = sample; updatePreview(); };
+              sh.querySelector('#imp-ics-btn').onclick = () => sh.querySelector('#imp-ics-file').click();
+              sh.querySelector('#imp-ics-file').onchange = (e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                const rd = new FileReader();
+                rd.onload = () => {
+                  const list = parseIcsSchedule(String(rd.result || ''));
+                  if (!list.length) return toast('未在该 .ics 文件中识别到课程');
+                  draftText = JSON.stringify(list.map((c) => ({
+                    name: c.name, weekday: c.weekday, startSection: c.start, endSection: c.end, location: c.loc
+                  })), null, 2);
+                  renderImportModal();
+                  toast(`已解析 ${list.length} 门课程`);
+                };
+                rd.readAsText(f);
+              };
+              goBtn.onclick = () => {
+                const list = parseScheduleInput(txtEl.value);
+                if (!list.length) return toast('未识别到有效课程，请先检查格式');
+                list.forEach((c, idx) => {
+                  state.courses.push(c);
+                  const palette = ['white', 'teal', 'amber', 'blue', 'violet', 'rose'];
+                  if (sh.querySelector('#imp-nb').checked && !state.notebooks.some((b) => b.title === c.name)) {
+                    state.notebooks.unshift({ id: uid(), type: 'note', title: c.name, tag: '课程', desc: c.loc, theme: palette[idx % palette.length], pinned: false, updatedAt: Date.now(), notes: [] });
+                  }
+                });
+                save(); closeModal(); renderSchedule(); toast(`已导入 ${list.length} 门课程`);
+              };
+            } else {
+              sh.querySelector('#imp-ex').onclick = closeModal;
+              const ocrBtn = sh.querySelector('#imp-ocr');
+              const statusEl = sh.querySelector('#ocr-status');
+              sh.querySelector('#imp-file').onchange = (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                  imgPreviewUrl = String(reader.result || '');
+                  renderImportModal();
+                };
+                reader.readAsDataURL(file);
+              };
+              sh.querySelector('#imp-gen-sample').onclick = () => {
+                imgPreviewUrl = generateSampleTimetableDataUrl();
+                renderImportModal();
+                const st = document.querySelector('#ocr-status');
+                if (st) st.textContent = '已生成测试课表图片，点击「开始识别」即可体验';
+              };
+              ocrBtn.onclick = () => {
+                if (!imgPreviewUrl) return toast('请先选择课表图片，或点「生成测试课表图」');
+                runImageOcr(imgPreviewUrl, ocrBtn, statusEl);
+              };
+            }
+          });
+        };
+        renderImportModal();
+      };
+
+      document.getElementById('add-course-btn').onclick = () => {
+        openModal(`
+          <div class="sheet-title">添加课程</div>
+          <input class="inp" id="ac-n" placeholder="课程名称" />
+          <div style="display:flex;gap:8px;">
+            <select class="inp" id="ac-w">${['周一','周二','周三','周四','周五','周六','周日'].map((d,i)=>`<option value="${i+1}">${d}</option>`).join('')}</select>
+            <select class="inp" id="ac-s1">${Array.from({length:10},(_,i)=>`<option value="${i+1}">第${i+1}节</option>`).join('')}</select>
+            <select class="inp" id="ac-s2">${Array.from({length:10},(_,i)=>`<option value="${i+1}" ${i===1?'selected':''}>至第${i+1}节</option>`).join('')}</select>
+          </div>
+          <input class="inp" id="ac-l" placeholder="教室（可选）" />
+          <button class="btn-primary" id="ac-go">添加到课表</button>
+        `, (sh) => {
+          sh.querySelector('#ac-go').onclick = () => {
+            const n = sh.querySelector('#ac-n').value.trim();
+            if (!n) return toast('请输入课程名称');
+            const s1 = Number(sh.querySelector('#ac-s1').value);
+            const s2 = Math.max(s1, Number(sh.querySelector('#ac-s2').value));
+            state.courses.push({ id: uid(), name: n, weekday: Number(sh.querySelector('#ac-w').value), start: s1, end: s2, startW: 1, endW: 16, parity: 'all', loc: sh.querySelector('#ac-l').value.trim(), teacher: '', color: state.courses.length % 6, linkedId: null, muted: false, overrides: {} });
+            save(); closeModal(); renderSchedule(); toast('已添加到课表');
+          };
+        });
+      };
+
+      document.getElementById('schedule-settings-btn').onclick = () => {
+        const renderSet = () => openModal(`
+          <div class="sheet-title">课表设置</div>
+          <div style="font-size:13px;font-weight:500;margin-bottom:8px;">课前提醒</div>
+          <div class="pill-row" style="padding:0 0 12px;">
+            ${[0,10,15,30].map((m) => `<button class="chip ${state.reminderMinutes===m?'active':''}" data-rm="${m}">${m===0?'关闭':'提前'+m+'分钟'}</button>`).join('')}
+          </div>
+          <div style="padding:10px 0;border-top:1px solid var(--border);">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:13.5px;margin-bottom:6px;">
+              <div>
+                <div>开学第 1 周日期</div>
+                <div style="font-size:11px;color:var(--muted);">${state.semesterStart ? `已绑定开学日，当前自动第 ${state.currentWeek} 周` : '未绑定时也会每逢周一自动 +1 周'}</div>
+              </div>
+              ${state.semesterStart ? `<button class="text-btn" id="st-sem-clr">清除</button>` : ''}
+            </div>
+            <input type="date" class="inp" id="st-sem" value="${esc(state.semesterStart || '')}" style="margin-bottom:0;" />
+          </div>
+          <label style="display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--border);font-size:13.5px;">
+            <span>显示周末（周六、周日）</span>
+            <input type="checkbox" id="st-wk" ${state.showWeekend?'checked':''} />
+          </label>
+          <label style="display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--border);font-size:13.5px;">
+            <span>显示非本周或停课课程</span>
+            <input type="checkbox" id="st-nw" ${state.showNonWeek?'checked':''} />
+          </label>
+        `, (sh) => {
+          sh.querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => { state.reminderMinutes = Number(b.dataset.rm); save(); renderSet(); });
+          sh.querySelector('#st-sem').onchange = (e) => {
+            state.semesterStart = e.target.value;
+            syncAutoWeek();
+            save();
+            renderSchedule();
+            renderSet();
+          };
+          const clrBtn = sh.querySelector('#st-sem-clr');
+          if (clrBtn) {
+            clrBtn.onclick = () => {
+              state.semesterStart = '';
+              state.lastWeekMonday = mondayYmdOf();
+              save();
+              renderSchedule();
+              renderSet();
+            };
+          }
+          sh.querySelector('#st-wk').onchange = (e) => { state.showWeekend = e.target.checked; save(); renderSchedule(); };
+          sh.querySelector('#st-nw').onchange = (e) => { state.showNonWeek = e.target.checked; save(); renderSchedule(); };
+        });
+        renderSet();
+      };
+
+      function openAddTodoSheet() {
+        let rem = '';
+        openModal(`
+          <div class="sheet-title"><span>添加待办</span><button class="text-btn" id="td-cancel">取消</button></div>
+          <input class="inp" id="td-t" placeholder="输入作业、DDL 或待办事项" />
+          <input class="inp" id="td-d" placeholder="截止时间（可选，如 周五 18:00）" />
+          <div style="font-size:12.5px;margin-bottom:6px;">提醒时间</div>
+          <div class="pill-row" style="padding:0 0 14px;">
+            ${['','今晚20:00','明早08:00','课前1小时'].map((r) => `<button class="chip ${r===''?'active':''}" data-tr="${r}">${r===''?'不提醒':r}</button>`).join('')}
+          </div>
+          <button class="btn-primary" id="td-go">确认添加</button>
+        `, (sh) => {
+          sh.querySelector('#td-cancel').onclick = closeModal;
+          const tInp = sh.querySelector('#td-t');
+          setTimeout(() => tInp.focus(), 40);
+          sh.querySelectorAll('[data-tr]').forEach((b) => b.onclick = () => {
+            rem = b.dataset.tr;
+            sh.querySelectorAll('[data-tr]').forEach((x) => x.classList.toggle('active', x === b));
+          });
+          sh.querySelector('#td-go').onclick = () => {
+            const title = tInp.value.trim();
+            if (!title) return toast('请输入待办内容');
+            state.todos.unshift({ id: uid(), title, due: sh.querySelector('#td-d').value.trim(), rem, done: false });
+            save(); closeModal(); renderTodos(); toast('已添加待办');
+          };
+        });
+      }
+
+      function handleQuickAddTodo() {
+        const inp = document.getElementById('todo-title-inp');
+        const due = document.getElementById('todo-due-inp');
+        const title = inp.value.trim();
+        if (!title) {
+          openAddTodoSheet();
+          return;
+        }
+        state.todos.unshift({ id: uid(), title, due: due.value.trim(), rem: '', done: false });
+        inp.value = ''; due.value = '';
+        save(); renderTodos(); toast('已添加待办');
+      }
+
+      document.getElementById('add-todo-btn').onclick = handleQuickAddTodo;
+      document.getElementById('todo-title-inp').onkeydown = (e) => { if (e.key === 'Enter') handleQuickAddTodo(); };
+      document.getElementById('todo-due-inp').onkeydown = (e) => { if (e.key === 'Enter') handleQuickAddTodo(); };
+      document.getElementById('todo-settings-btn').onclick = openAppSettingsPage;
+
+      /* ================= 通用软件设置页 ================= */
+      function openAppSettingsPage() {
+        const sub = document.getElementById('sub-page');
+        sub.classList.remove('hidden');
+        const doneTodos = state.todos.filter((t) => t.done).length;
+        const wp = state.wallpaper || { mode: 'none', presetId: 'mist', imageUrl: '', dim: 28, blur: 0 };
+        const wpBgStyle = wp.mode === 'image' && wp.imageUrl
+          ? `background-image:url('${wp.imageUrl}');background-size:cover;background-position:center;`
+          : wp.mode === 'preset'
+            ? `background-image:${(WALLPAPER_PRESETS.find((p) => p.id === wp.presetId) || WALLPAPER_PRESETS[0]).css};`
+            : `background:var(--bg);`;
+        const hasActiveWp = wp.mode === 'preset' || (wp.mode === 'image' && wp.imageUrl);
+        const veilRgba = state.dark
+          ? `rgba(17,19,21,${(wp.dim ?? 28) / 100})`
+          : `rgba(246,247,249,${(wp.dim ?? 28) / 100})`;
+
+        sub.innerHTML = `
+          <div class="appbar">
+            <div class="appbar-left">
+              <button class="icon-btn" id="set-back">‹</button>
+              <span class="appbar-title" style="font-size:18px;">设置</span>
+            </div>
+          </div>
+          <div class="main-scroll" style="padding:6px 14px 32px;">
+            <div style="font-size:12px;color:var(--muted);margin:4px 4px 6px;">外观与显示</div>
+            <div class="card" style="padding:4px 14px;margin-bottom:14px;">
+              <label style="display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--border);font-size:14px;">
+                <div><div>深色模式</div><div style="font-size:11px;color:var(--muted);">切换夜间暗色外观</div></div>
+                <input type="checkbox" id="as-dark" ${state.dark?'checked':''} />
+              </label>
+              <label style="display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--border);font-size:14px;">
+                <div><div>课表显示周末</div><div style="font-size:11px;color:var(--muted);">展示周六、周日实验课与选修</div></div>
+                <input type="checkbox" id="as-wk" ${state.showWeekend?'checked':''} />
+              </label>
+              <label style="display:flex;justify-content:space-between;align-items:center;padding:11px 0;font-size:14px;">
+                <span>显示非本周或停课课程</span>
+                <input type="checkbox" id="as-nw" ${state.showNonWeek?'checked':''} />
+              </label>
+            </div>
+
+            <div style="font-size:12px;color:var(--muted);margin:4px 4px 6px;">自定义壁纸</div>
+            <div class="card" style="padding:12px 14px;margin-bottom:14px;">
+              <div id="as-wp-preview" style="position:relative;height:86px;border-radius:10px;border:1px solid var(--border);overflow:hidden;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;">
+                <div id="as-wp-pv-bg" style="position:absolute;inset:0;${wpBgStyle}filter:blur(${wp.blur||0}px);transform:scale(1.05);"></div>
+                <div id="as-wp-pv-veil" style="position:absolute;inset:0;background:${hasActiveWp ? veilRgba : 'transparent'};"></div>
+                <div style="position:relative;z-index:1;">
+                  <div style="font-size:13px;font-weight:600;">书架与课表背景预览</div>
+                  <div id="as-wp-pv-label" style="font-size:11px;color:var(--muted);margin-top:2px;">${wp.mode==='none'?'默认纯色背景':wp.mode==='image'?'已启用自定义相册图片':'预设：'+(WALLPAPER_PRESETS.find((p)=>p.id===wp.presetId)?.label||'晨雾')}</div>
+                </div>
+                <div style="position:relative;z-index:1;display:flex;gap:6px;">
+                  <div style="width:26px;height:34px;border-radius:4px;background:rgba(255,255,255,0.9);border:1px solid rgba(0,0,0,0.08);box-shadow:0 2px 6px rgba(0,0,0,0.08);"></div>
+                  <div style="width:26px;height:34px;border-radius:4px;background:rgba(225,235,245,0.92);border:1px solid rgba(0,0,0,0.08);box-shadow:0 2px 6px rgba(0,0,0,0.08);"></div>
+                </div>
+              </div>
+
+              <div style="display:flex;gap:9px;overflow-x:auto;padding:3px 2px 6px;margin-bottom:10px;">
+                <button class="wp-swatch ${wp.mode==='none'?'active':''}" id="as-wp-none" style="background:var(--bg);color:var(--muted);">默认</button>
+                ${WALLPAPER_PRESETS.map((p) => `
+                  <button class="wp-swatch ${wp.mode==='preset'&&wp.presetId===p.id?'active':''}" data-wp-preset="${p.id}" style="background:${p.css};color:${p.darkInk?'#f3f4f6':'#1f2328'};">${p.label}</button>
+                `).join('')}
+                <label class="wp-swatch ${wp.mode==='image'?'active':''}" id="as-wp-pick-lbl" style="background:var(--subtle);color:var(--text);" title="从本地相册选择图片">
+                  <span>相册</span>
+                  <input id="as-wp-file" type="file" accept="image/*" style="display:none;" />
+                </label>
+              </div>
+
+              ${hasActiveWp ? `
+                <div style="display:flex;flex-direction:column;gap:8px;padding-top:6px;border-top:1px solid var(--border);">
+                  <div>
+                    <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px;">
+                      <span>表面蒙层（保证文字清晰）</span>
+                      <span id="as-wp-dim-val" style="color:var(--muted);">${wp.dim ?? 28}%</span>
+                    </div>
+                    <input id="as-wp-dim" type="range" min="0" max="85" value="${wp.dim ?? 28}" style="width:100%;" />
+                  </div>
+                  <div>
+                    <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px;">
+                      <span>壁纸虚化</span>
+                      <span id="as-wp-blur-val" style="color:var(--muted);">${wp.blur ?? 0}px</span>
+                    </div>
+                    <input id="as-wp-blur" type="range" min="0" max="12" value="${wp.blur ?? 0}" style="width:100%;" />
+                  </div>
+                </div>
+              ` : `
+                <div style="font-size:11.5px;color:var(--muted);">选择上方柔和渐变，或点“相册”上传你自己的图片作为全局壁纸。</div>
+              `}
+            </div>
+
+            <div style="font-size:12px;color:var(--muted);margin:4px 4px 6px;">密钥本样式方案</div>
+            <div class="card" style="padding:12px 14px;margin-bottom:14px;">
+              <div style="font-size:13.5px;margin-bottom:8px;">选择密钥列表的操作栏风格</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <button class="chip ${!state.vaultClassic?'active':''}" data-as-vs="0" style="padding:8px 6px;text-align:center;line-height:1.4;">
+                  <div>方案一 · 极简新版</div><div style="font-size:10.5px;opacity:0.75;">双框图标 + 圆形绿 √</div>
+                </button>
+                <button class="chip ${state.vaultClassic?'active':''}" data-as-vs="1" style="padding:8px 6px;text-align:center;line-height:1.4;">
+                  <div>方案二 · 经典原版</div><div style="font-size:10.5px;opacity:0.75;">“复制”按钮 + 方框 √</div>
+                </button>
+              </div>
+            </div>
+
+            <div style="font-size:12px;color:var(--muted);margin:4px 4px 6px;">提醒设置</div>
+            <div class="card" style="padding:12px 14px;margin-bottom:14px;">
+              <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:14px;">
+                <span>课前默认提醒</span>
+                <span style="font-size:12px;color:var(--muted);">${state.reminderMinutes===0?'已关闭':'提前'+state.reminderMinutes+'分钟'}</span>
+              </div>
+              <div class="pill-row" style="padding:0;">
+                ${[0,10,15,30].map((m) => `<button class="chip ${state.reminderMinutes===m?'active':''}" data-as-rm="${m}">${m===0?'关闭':'提前'+m+'分'}</button>`).join('')}
+              </div>
+            </div>
+
+            <div style="font-size:12px;color:var(--muted);margin:4px 4px 6px;">数据管理与备份</div>
+            <div class="card" style="padding:2px 14px;margin-bottom:14px;">
+              <button class="menu-row" id="as-clear-done" style="display:flex;justify-content:space-between;">
+                <span>清理已完成待办</span><span style="color:var(--muted);font-size:12.5px;">${doneTodos} 项</span>
+              </button>
+              <button class="menu-row" id="as-export">导出全部数据备份（.json）</button>
+              <button class="menu-row" id="as-import">从备份恢复数据（.json）</button>
+              <input type="file" id="as-import-file" accept=".json,application/json" class="hidden" />
+              <button class="menu-row danger" id="as-reset">恢复默认示例数据</button>
+            </div>
+
+            <div style="font-size:12px;color:var(--muted);margin:4px 4px 6px;">关于软件</div>
+            <div class="card" style="display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <div style="font-size:14px;font-weight:600;">书架笔记</div>
+                <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">所有数据仅保存于本地浏览器</div>
+              </div>
+              <span style="font-size:12.5px;color:var(--muted);">v1.0.0</span>
+            </div>
+          </div>
+        `;
+
+        sub.querySelector('#set-back').onclick = () => {
+          sub.classList.add('hidden');
+          if (state.tab === 'shelf') renderShelf();
+          if (state.tab === 'schedule') renderSchedule();
+          if (state.tab === 'todo') renderTodos();
+        };
+        sub.querySelector('#as-dark').onchange = (e) => {
+          state.dark = e.target.checked;
+          if (state.dark) document.documentElement.setAttribute('data-theme', 'dark');
+          else document.documentElement.removeAttribute('data-theme');
+          applyWallpaper();
+          save();
+          openAppSettingsPage();
+        };
+        sub.querySelector('#as-wp-none').onclick = () => {
+          state.wallpaper = { ...state.wallpaper, mode: 'none' };
+          applyWallpaper(); save(); openAppSettingsPage();
+        };
+        sub.querySelectorAll('[data-wp-preset]').forEach((btn) => btn.onclick = () => {
+          const pid = btn.dataset.wpPreset;
+          const p = WALLPAPER_PRESETS.find((x) => x.id === pid);
+          if (p && p.darkInk && !state.dark) {
+            state.dark = true;
+            document.documentElement.setAttribute('data-theme', 'dark');
+          } else if (p && !p.darkInk && state.dark) {
+            state.dark = false;
+            document.documentElement.removeAttribute('data-theme');
+          }
+          state.wallpaper = { ...state.wallpaper, mode: 'preset', presetId: pid };
+          applyWallpaper(); save(); openAppSettingsPage();
+        });
+        sub.querySelector('#as-wp-file').onchange = (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = async () => {
+            try {
+              const compressed = await compressImageForNote(reader.result, 1080);
+              state.wallpaper = { ...state.wallpaper, mode: 'image', imageUrl: compressed };
+              applyWallpaper(); save(); openAppSettingsPage();
+              toast('已设为自定义壁纸');
+            } catch {
+              toast('图片读取失败，请换一张重试');
+            }
+          };
+          reader.readAsDataURL(file);
+        };
+        const dimInput = sub.querySelector('#as-wp-dim');
+        if (dimInput) {
+          dimInput.oninput = (e) => {
+            const v = Number(e.target.value);
+            state.wallpaper.dim = v;
+            sub.querySelector('#as-wp-dim-val').textContent = `${v}%`;
+            const pvVeil = sub.querySelector('#as-wp-pv-veil');
+            if (pvVeil) pvVeil.style.background = state.dark ? `rgba(17,19,21,${v/100})` : `rgba(246,247,249,${v/100})`;
+            applyWallpaper(); save();
+          };
+        }
+        const blurInput = sub.querySelector('#as-wp-blur');
+        if (blurInput) {
+          blurInput.oninput = (e) => {
+            const v = Number(e.target.value);
+            state.wallpaper.blur = v;
+            sub.querySelector('#as-wp-blur-val').textContent = `${v}px`;
+            const pvBg = sub.querySelector('#as-wp-pv-bg');
+            if (pvBg) pvBg.style.filter = `blur(${v}px)`;
+            applyWallpaper(); save();
+          };
+        }
+        sub.querySelector('#as-wk').onchange = (e) => { state.showWeekend = e.target.checked; save(); };
+        sub.querySelector('#as-nw').onchange = (e) => { state.showNonWeek = e.target.checked; save(); };
+        sub.querySelectorAll('[data-as-vs]').forEach((b) => b.onclick = () => {
+          state.vaultClassic = b.dataset.asVs === '1';
+          save(); openAppSettingsPage(); toast(state.vaultClassic ? '已切换为经典原版样式' : '已切换为极简新版样式');
+        });
+        sub.querySelectorAll('[data-as-rm]').forEach((b) => b.onclick = () => {
+          state.reminderMinutes = Number(b.dataset.asRm);
+          save();
+          openAppSettingsPage();
+        });
+        sub.querySelector('#as-clear-done').onclick = () => {
+          state.todos = state.todos.filter((t) => !t.done);
+          save(); openAppSettingsPage(); toast('已清理已完成待办');
+        };
+        sub.querySelector('#as-export').onclick = () => {
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = '书架笔记_备份.json';
+          document.body.appendChild(a); a.click(); a.remove();
+          URL.revokeObjectURL(url);
+          toast('已导出备份文件');
+        };
+        sub.querySelector('#as-import').onclick = () => sub.querySelector('#as-import-file').click();
+        sub.querySelector('#as-import-file').onchange = (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(String(reader.result || ''));
+              if (parsed && Array.isArray(parsed.notebooks)) {
+                state = { ...state, ...parsed };
+                save(); openAppSettingsPage(); toast('已恢复备份数据');
+              } else { toast('备份文件格式不正确'); }
+            } catch { toast('备份文件解析失败'); }
+          };
+          reader.readAsText(file);
+        };
+        sub.querySelector('#as-reset').onclick = () => {
+          if (!confirm('确定恢复为初始示例数据吗？当前本地记录将被覆盖。')) return;
+          seedData(); save(); openAppSettingsPage(); toast('已恢复示例数据');
+        };
+      }
+
+      load();
+      if (state.dark) document.documentElement.setAttribute('data-theme', 'dark');
+      applyWallpaper();
+      renderShelf();
+    })();
+  </script>
+</body>
+</html>
