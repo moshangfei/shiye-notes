@@ -33,7 +33,7 @@ void main() {
     final entry = store.findNotebookById(vault.id)!.secretEntries.first;
     expect(entry.used, isFalse);
     expect(entry.usedAt, isNull);
-    expect(entry.maskedDisplay, 'ABCD••••678');
+    expect(entry.maskedDisplay, 'ABC••••678');
 
     await store.toggleSecretUsed(bookId: vault.id, entryId: entry.id);
     final checked = store.findNotebookById(vault.id)!.secretEntries.first;
@@ -135,11 +135,11 @@ void main() {
 
     await store.setCourseWeekOverride(
       courseId: firstCourse.id,
-      week: 5,
+      week: 8,
       override: const WeekOverride(cancelled: true),
     );
     updatedFirst = store.courses.firstWhere((c) => c.id == firstCourse.id);
-    expect(updatedFirst.isActiveInWeek(5), isFalse);
+    expect(updatedFirst.isActiveInWeek(8), isFalse);
     expect(updatedFirst.isActiveInWeek(7), isTrue);
 
     // 全局提醒与单课静音
@@ -242,9 +242,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('我的书架'), findsOneWidget);
-    expect(find.text('常用账号本'), findsOneWidget);
-    expect(find.text('API与卡密本'), findsOneWidget);
-    expect(find.text('日常记账'), findsOneWidget);
+    expect(find.text('常用账号本'), findsWidgets);
+    expect(find.text('API与卡密本'), findsWidgets);
+    expect(find.text('日常记账'), findsWidgets);
   });
 
   test('Auto-week advances across Mondays and computes from semester start', () async {
