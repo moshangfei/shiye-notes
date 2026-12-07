@@ -35,6 +35,7 @@
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     button { outline: none; }
     button:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+    .nav-btn:focus-visible, .icon-btn:focus-visible, .text-btn:focus-visible { box-shadow: none; }
     html, body {
       margin: 0; padding: 0; height: 100%;
       font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -79,6 +80,7 @@
     button, input, textarea, select { font-family: inherit; color: inherit; }
 
     /* 个性化壁纸图层与通透玻璃态 */
+    .vocab-speak-active { background: var(--accent) !important; color: #ffffff !important; transform: scale(1.06); }
     .wallpaper-layer, .wallpaper-veil {
       position: absolute; inset: 0; z-index: 0; pointer-events: none;
     }
@@ -462,6 +464,37 @@
       background: var(--surface); border-top: 1px solid var(--border);
       padding: 7px 10px; display: flex; gap: 6px; overflow-x: auto; flex-shrink: 0;
     }
+    /* 多选底部工具栏与导出分享卡片 */
+    .batch-bar {
+      background: var(--surface); border-top: 1px solid var(--border);
+      padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      flex-shrink: 0;
+    }
+    .batch-actions { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; }
+    .batch-btn {
+      border: 1px solid var(--border); background: var(--subtle); color: var(--text);
+      padding: 6px 9px; border-radius: 8px; font-size: 12px; font-weight: 500; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
+    }
+    .batch-btn.danger { color: var(--danger); border-color: rgba(220,38,38,0.28); background: rgba(220,38,38,0.06); }
+    .batch-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .sel-chk {
+      width: 20px; height: 20px; border-radius: 6px; flex-shrink: 0;
+      border: 1.6px solid var(--border); background: transparent; color: #fff;
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .sel-chk.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+    .share-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 10px 0 6px; }
+    .share-opt {
+      border: 1px solid var(--border); background: var(--subtle); border-radius: 12px;
+      padding: 11px 10px; text-align: left; cursor: pointer;
+      display: flex; align-items: center; gap: 9px;
+    }
+    .share-badge {
+      width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; color: #fff;
+    }
   </style>
 </head>
 <body>
@@ -511,6 +544,12 @@
             </div>
           </div>
           <div class="appbar-actions">
+            <button id="schedule-share-btn" class="icon-btn" title="导出 / 分享课表 (Word/Excel/PPT)" aria-label="分享课表">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+            </button>
+            <button id="scan-schedule-btn" class="icon-btn" title="拍照 / 图片读课表" aria-label="拍照识图读课表">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>
+            </button>
             <button id="import-schedule-btn" class="text-btn">导入</button>
             <button id="add-course-btn" class="icon-btn" title="添加课程">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -533,7 +572,15 @@
             <span id="todo-pending-txt" class="appbar-count"></span>
           </div>
           <div class="appbar-actions">
-            <button id="todo-settings-btn" class="icon-btn" title="设置">⚙</button>
+            <button id="todo-share-btn" class="icon-btn" title="导出 / 分享待办" aria-label="分享待办">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+            </button>
+            <button id="todo-select-btn" class="icon-btn" title="多选 / 全选管理" aria-label="多选待办">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 2 2 4-4"/><path d="M13 7h8"/><path d="m3 17 2 2 4-4"/><path d="M13 17h8"/></svg>
+            </button>
+            <button id="todo-settings-btn" class="icon-btn" title="设置" aria-label="设置">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+            </button>
           </div>
         </div>
         <div style="padding:2px 14px 10px;">
@@ -545,6 +592,7 @@
         </div>
         <div id="todo-list" class="card-list"></div>
       </div>
+      <div id="todo-batch-bar" class="batch-bar hidden" style="z-index:8;"></div>
 
       <!-- 底部三导航（极简线性 SVG 图标） -->
       <nav class="bottom-nav">
@@ -576,7 +624,7 @@
 
   <script>
     (() => {
-      const STORAGE_KEY = 'shiye_demo_v1';
+      const STORAGE_KEY = 'shiye_app_clean_v1';
       const SECTION_TIMES = ['08:00','08:55','10:00','10:55','14:00','14:55','16:00','16:55','19:00','19:55'];
       const COURSE_COLORS = [
         { bg: '#eff6ff', border: '#bfdbfe', title: '#1e3a8a', sub: '#3b82f6' },
@@ -592,6 +640,7 @@
         vault: { label: '密钥本', tag: '密钥', icon: '🔑' },
         account: { label: '账号本', tag: '账号', icon: '👤' },
         reminder: { label: '生活提醒', tag: '提醒', icon: '🔔' },
+        vocab: { label: '英语本', tag: '英语', icon: '🔤' },
       };
       const COVER_THEMES = [
         { id: 'white', bg: '#ffffff', text: '#18181b' },
@@ -732,7 +781,9 @@
             }
           }
         } catch {}
-        seedData();
+        state.notebooks = [];
+        state.courses = [];
+        state.todos = [];
         syncAutoWeek();
         save();
       }
@@ -853,6 +904,7 @@
         if (book.type === 'vault') return `${(book.secrets || []).length}条`;
         if (book.type === 'account') return `${(book.accounts || []).reduce((s,g) => s + g.creds.length, 0)}个`;
         if (book.type === 'reminder') return `${(book.reminders || []).length}项`;
+        if (book.type === 'vocab') return `${(book.vocab || []).length}词`;
         return `${(book.notes || []).length}篇`;
       }
 
@@ -863,6 +915,7 @@
         vault: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3"/></svg>',
         account: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg>',
         reminder: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+        vocab: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>',
       };
       const PIN_SVG = '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M16 3H8v2l2 2v5l-2 2v2h3v5h2v-5h3v-2l-2-2V7l2-2V3z"/></svg>';
 
@@ -1016,7 +1069,7 @@
             }
             s.querySelectorAll('[data-t]').forEach((btn) => btn.onclick = () => {
               selType = btn.dataset.t;
-              const defColor = { note:'white', ledger:'amber', vault:'slate', account:'violet', reminder:'rose' };
+              const defColor = { note:'white', ledger:'amber', vault:'slate', account:'violet', reminder:'rose', vocab:'teal' };
               selTheme = defColor[selType] || 'white';
               renderSheet();
             });
@@ -1033,7 +1086,7 @@
               } else {
                 state.notebooks.unshift({
                   id: uid(), type: selType, title, tag: BOOK_TYPES[selType].tag, desc, theme: selTheme,
-                  pinned: false, updatedAt: Date.now(), notes: [], ledger: [], secrets: [], accounts: [], reminders: []
+                  pinned: false, updatedAt: Date.now(), notes: [], ledger: [], secrets: [], accounts: [], reminders: [], vocab: []
                 });
               }
               save(); closeModal(); renderShelf(); toast(editBook ? '已保存' : '已新建');
@@ -1056,8 +1109,11 @@
         if (book.type === 'account') return renderAccountPage(book);
         if (book.type === 'ledger') return renderLedgerPage(book);
         if (book.type === 'reminder') return renderReminderPage(book);
+        if (book.type === 'vocab') return renderVocabPage(book);
         return renderNoteBookPage(book);
       }
+
+      const SVG_SPEAK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
 
       /* 1. 普通笔记本 + 编辑器（支持书页拍照识图） */
       const SVG_SCAN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>';
@@ -1065,6 +1121,8 @@
       const SVG_TRASH = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>';
       const SVG_COPY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="12" height="14" x="8" y="4" rx="2"/><path d="M4 8v10a2 2 0 0 0 2 2h10"/></svg>';
       const SVG_CHECK = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>';
+      const SVG_SHARE = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>';
+      const SVG_CHECKLIST = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 2 2 4-4"/><path d="M13 7h8"/><path d="m3 17 2 2 4-4"/><path d="M13 17h8"/></svg>';
 
       function cleanNoteOcrText(raw) {
         return (raw || '')
@@ -1173,8 +1231,8 @@
             <div style="display:flex;gap:8px;margin-bottom:10px;">
               <label style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;background:var(--subtle);border-radius:10px;padding:9px 10px;font-size:12.5px;font-weight:500;cursor:pointer;">
                 ${SVG_SCAN}
-                <span>选择 / 拍摄书页照片</span>
-                <input id="nocr-file" type="file" accept="image/*" capture="environment" style="display:none;" />
+                <span>拍照 / 从相册选图</span>
+                <input id="nocr-file" type="file" accept="image/*" style="display:none;" />
               </label>
               <button id="nocr-demo" class="chip" type="button" style="flex-shrink:0;font-weight:500;">示例书页</button>
             </div>
@@ -1258,10 +1316,455 @@
         renderSheet();
       }
 
-      function renderNoteBookPage(book) {
+      /* ================= 导出分享 (Word/Excel/PPT/文本) 与 批量勾选工具 ================= */
+      const CRC32_TABLE = (() => {
+        const tbl = new Uint32Array(256);
+        for (let i = 0; i < 256; i++) {
+          let c = i;
+          for (let j = 0; j < 8; j++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+          tbl[i] = c >>> 0;
+        }
+        return tbl;
+      })();
+
+      function crc32Bytes(u8) {
+        let c = 0xFFFFFFFF;
+        for (let i = 0; i < u8.length; i++) c = CRC32_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      }
+
+      function zipStore(entries) {
+        const te = new TextEncoder();
+        const locals = [];
+        const centrals = [];
+        let offset = 0;
+        for (const item of entries) {
+          const nameBytes = te.encode(item.name);
+          const data = item.data instanceof Uint8Array ? item.data : te.encode(item.data);
+          const crc = crc32Bytes(data);
+          const lf = new Uint8Array(30 + nameBytes.length);
+          const lv = new DataView(lf.buffer);
+          lv.setUint32(0, 0x04034B50, true);
+          lv.setUint16(4, 20, true);
+          lv.setUint16(6, 0x0800, true);
+          lv.setUint16(8, 0, true);
+          lv.setUint16(10, 0, true);
+          lv.setUint16(12, 0x5987, true);
+          lv.setUint32(14, crc, true);
+          lv.setUint32(18, data.length, true);
+          lv.setUint32(22, data.length, true);
+          lv.setUint16(26, nameBytes.length, true);
+          lv.setUint16(28, 0, true);
+          lf.set(nameBytes, 30);
+          locals.push(lf, data);
+
+          const cf = new Uint8Array(46 + nameBytes.length);
+          const cv = new DataView(cf.buffer);
+          cv.setUint32(0, 0x02014B50, true);
+          cv.setUint16(4, 20, true);
+          cv.setUint16(6, 20, true);
+          cv.setUint16(8, 0x0800, true);
+          cv.setUint16(10, 0, true);
+          cv.setUint16(12, 0, true);
+          cv.setUint16(14, 0x5987, true);
+          cv.setUint32(16, crc, true);
+          cv.setUint32(20, data.length, true);
+          cv.setUint32(24, data.length, true);
+          cv.setUint16(28, nameBytes.length, true);
+          cv.setUint16(30, 0, true);
+          cv.setUint16(32, 0, true);
+          cv.setUint16(34, 0, true);
+          cv.setUint16(36, 0, true);
+          cv.setUint32(38, 0, true);
+          cv.setUint32(42, offset, true);
+          cf.set(nameBytes, 46);
+          centrals.push(cf);
+
+          offset += lf.length + data.length;
+        }
+        const cSize = centrals.reduce((s, a) => s + a.length, 0);
+        const eocd = new Uint8Array(22);
+        const ev = new DataView(eocd.buffer);
+        ev.setUint32(0, 0x06054B50, true);
+        ev.setUint16(4, 0, true);
+        ev.setUint16(6, 0, true);
+        ev.setUint16(8, entries.length, true);
+        ev.setUint16(10, entries.length, true);
+        ev.setUint32(12, cSize, true);
+        ev.setUint32(16, offset, true);
+        ev.setUint16(20, 0, true);
+        return new Blob([...locals, ...centrals, eocd]);
+      }
+
+      const xmlEsc = (s) => String(s ?? '')
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+
+      function colLetter(n) {
+        let s = '', x = n;
+        while (x >= 0) { s = String.fromCharCode((x % 26) + 65) + s; x = Math.floor(x / 26) - 1; }
+        return s;
+      }
+
+      function buildDocxBlob(spec) {
+        const mkP = (txt, opts = {}) => {
+          const sz = opts.size || 22;
+          const b = opts.bold ? '<w:b/>' : '';
+          const col = opts.color ? `<w:color w:val="${opts.color}"/>` : '';
+          const sp = opts.after != null ? `<w:spacing w:after="${opts.after}"/>` : '<w:spacing w:after="120"/>';
+          return `<w:p><w:pPr>${sp}</w:pPr><w:r><w:rPr>${b}${col}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr><w:t xml:space="preserve">${xmlEsc(txt)}</w:t></w:r></w:p>`;
+        };
+        let body = mkP(spec.title, { size: 34, bold: true, after: 80 })
+          + mkP(`${spec.subtitle} · 导出时间 ${fmtFull(Date.now())}`, { size: 18, color: '6B7280', after: 220 });
+
+        if (spec.sections && spec.sections.length) {
+          spec.sections.forEach((sec) => {
+            body += mkP(sec.title || '无标题', { size: 26, bold: true, after: 60 });
+            if (sec.meta) body += mkP(sec.meta, { size: 18, color: '6B7280', after: 80 });
+            String(sec.body || '').split(/\r?\n/).forEach((line) => {
+              body += mkP(line || ' ', { size: 21, after: 80 });
+            });
+            body += mkP('', { size: 16, after: 120 });
+          });
+        } else if (spec.columns && spec.columns.length) {
+          const cols = spec.columns;
+          const colW = Math.floor(9000 / Math.max(1, cols.length));
+          const grid = cols.map(() => `<w:gridCol w:w="${colW}"/>`).join('');
+          const hdrCells = cols.map((h) => `<w:tc><w:tcPr><w:tcW w:w="${colW}" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="F3F4F6"/></w:tcPr>${mkP(h, { size: 20, bold: true, after: 40 })}</w:tc>`).join('');
+          const dataRows = (spec.rows || []).map((r) => `<w:tr>${cols.map((_, i) => `<w:tc><w:tcPr><w:tcW w:w="${colW}" w:type="dxa"/></w:tcPr>${mkP(r[i] ?? '', { size: 20, after: 40 })}</w:tc>`).join('')}</w:tr>`).join('');
+          body += `<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="D1D5DB"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="D1D5DB"/><w:left w:val="single" w:sz="4" w:space="0" w:color="D1D5DB"/><w:right w:val="single" w:sz="4" w:space="0" w:color="D1D5DB"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="E5E7EB"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="E5E7EB"/></w:tblBorders></w:tblPr><w:tblGrid>${grid}</w:tblGrid><w:tr>${hdrCells}</w:tr>${dataRows}</w:tbl>`;
+        }
+
+        const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:document>`;
+        const ctXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
+        const relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
+        return zipStore([
+          { name: '[Content_Types].xml', data: ctXml },
+          { name: '_rels/.rels', data: relsXml },
+          { name: 'word/document.xml', data: docXml },
+        ]);
+      }
+
+      function buildXlsxBlob(spec) {
+        const cols = spec.columns && spec.columns.length ? spec.columns : ['标题', '时间', '内容'];
+        const rows = spec.columns && spec.columns.length
+          ? (spec.rows || [])
+          : (spec.sections || []).map((s) => [s.title || '', s.meta || '', s.body || '']);
+        const numCols = new Set(spec.numericCols || []);
+        const colDefs = cols.map((_, i) => `<col min="${i+1}" max="${i+1}" width="22" customWidth="1"/>`).join('');
+
+        let sheetRows = `<row r="1">${cols.map((h, c) => `<c r="${colLetter(c)}1" t="inlineStr" s="1"><is><t xml:space="preserve">${xmlEsc(h)}</t></is></c>`).join('')}</row>`;
+        rows.forEach((row, rIdx) => {
+          const rNum = rIdx + 2;
+          const cells = cols.map((_, c) => {
+            const val = row[c] ?? '';
+            const ref = `${colLetter(c)}${rNum}`;
+            if (numCols.has(c) && val !== '' && !isNaN(Number(val))) {
+              return `<c r="${ref}" t="n"><v>${Number(val)}</v></c>`;
+            }
+            return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(val)}</t></is></c>`;
+          }).join('');
+          sheetRows += `<row r="${rNum}">${cells}</row>`;
+        });
+
+        const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${colDefs}</cols><sheetData>${sheetRows}</sheetData></worksheet>`;
+        const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEEF2F7"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs></styleSheet>`;
+        const wbXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="导出数据" sheetId="1" r:id="rId1"/></sheets></workbook>`;
+        const wbRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+        const ctXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.styles+xml"/></Types>`;
+        const relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
+        return zipStore([
+          { name: '[Content_Types].xml', data: ctXml },
+          { name: '_rels/.rels', data: relsXml },
+          { name: 'xl/workbook.xml', data: wbXml },
+          { name: 'xl/_rels/workbook.xml.rels', data: wbRels },
+          { name: 'xl/styles.xml', data: stylesXml },
+          { name: 'xl/worksheets/sheet1.xml', data: sheetXml },
+        ]);
+      }
+
+      function buildPptxBlob(spec) {
+        const mkBox = (id, x, y, w, h, lines, fontSize = 1800, bold = false, color = '1F2937') => {
+          const paras = lines.map((line) => `<a:p><a:pPr spcAft="120"/><a:r><a:rPr lang="zh-CN" sz="${fontSize}" b="${bold?1:0}"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill></a:rPr><a:t>${xmlEsc(line)}</a:t></a:r></a:p>`).join('');
+          return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Box${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${w}" cy="${h}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr wrap="square"/><a:lstStyle/>${paras}</p:txBody></p:sp>`;
+        };
+        const mkSlideXml = (shapes) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${shapes}</p:spTree></p:cSld></p:sld>`;
+
+        const slideDocs = [];
+        // 封面页
+        slideDocs.push(mkSlideXml(
+          mkBox(2, 914400, 1800000, 10363200, 1400000, [spec.title], 4000, true, '111827')
+          + mkBox(3, 914400, 3300000, 10363200, 1200000, [spec.subtitle, `导出时间：${fmtFull(Date.now())}`], 2000, false, '6B7280')
+        ));
+        const contentSlides = spec.slides && spec.slides.length ? spec.slides : [{ title: spec.title, lines: ['暂无内容'] }];
+        contentSlides.forEach((s) => {
+          slideDocs.push(mkSlideXml(
+            mkBox(2, 762000, 520000, 10668000, 820000, [s.title || spec.title], 2800, true, '111827')
+            + mkBox(3, 762000, 1480000, 10668000, 4800000, s.lines && s.lines.length ? s.lines : [' '], 1800, false, '374151')
+          ));
+        });
+
+        const slideRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>`;
+        const themeXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Simple"><a:themeElements><a:clrScheme name="Simple"><a:dk1><a:srgbClr val="111827"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="374151"/></a:dk2><a:lt2><a:srgbClr val="F3F4F6"/></a:lt2><a:accent1><a:srgbClr val="2563EB"/></a:accent1><a:accent2><a:srgbClr val="16A34A"/></a:accent2><a:accent3><a:srgbClr val="D97706"/></a:accent3><a:accent4><a:srgbClr val="DC2626"/></a:accent4><a:accent5><a:srgbClr val="7C3AED"/></a:accent5><a:accent6><a:srgbClr val="0D9488"/></a:accent6><a:hlink><a:srgbClr val="2563EB"/></a:hlink><a:folHlink><a:srgbClr val="7C3AED"/></a:folHlink></a:clrScheme><a:fontScheme name="Simple"><a:majorFont><a:latin typeface="Arial"/><a:ea typeface="PingFang SC"/><a:cs typeface="Arial"/></a:majorFont><a:minorFont><a:latin typeface="Arial"/><a:ea typeface="PingFang SC"/><a:cs typeface="Arial"/></a:minorFont></a:fontScheme><a:fmtScheme name="Simple"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`;
+        const layoutXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="blank"><p:cSld name="Blank"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld></p:sldLayout>`;
+        const layoutRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>`;
+        const masterXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>`;
+        const masterRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/></Relationships>`;
+
+        const sldIdLst = slideDocs.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 3}"/>`).join('');
+        const presXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>${sldIdLst}</p:sldIdLst><p:sldSz cx="12192000" cy="6858000" type="screen16x9"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`;
+        const presRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>${slideDocs.map((_, i) => `<Relationship Id="rId${i + 3}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${i + 1}.xml"/>`).join('')}</Relationships>`;
+        const slideCtOverrides = slideDocs.map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('');
+        const ctXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>${slideCtOverrides}</Types>`;
+        const relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>`;
+
+        const entries = [
+          { name: '[Content_Types].xml', data: ctXml },
+          { name: '_rels/.rels', data: relsXml },
+          { name: 'ppt/presentation.xml', data: presXml },
+          { name: 'ppt/_rels/presentation.xml.rels', data: presRels },
+          { name: 'ppt/slideMasters/slideMaster1.xml', data: masterXml },
+          { name: 'ppt/slideMasters/_rels/slideMaster1.xml.rels', data: masterRels },
+          { name: 'ppt/slideLayouts/slideLayout1.xml', data: layoutXml },
+          { name: 'ppt/slideLayouts/_rels/slideLayout1.xml.rels', data: layoutRels },
+          { name: 'ppt/theme/theme1.xml', data: themeXml },
+        ];
+        slideDocs.forEach((xml, i) => {
+          entries.push({ name: `ppt/slides/slide${i + 1}.xml`, data: xml });
+          entries.push({ name: `ppt/slides/_rels/slide${i + 1}.xml.rels`, data: slideRelsXml });
+        });
+        return zipStore(entries);
+      }
+
+      function paginateSlideLines(title, lines, perSlide = 6) {
+        if (!lines.length) return [{ title, lines: ['暂无数据'] }];
+        const out = [];
+        for (let i = 0; i < lines.length; i += perSlide) {
+          const part = out.length + 1;
+          const total = Math.ceil(lines.length / perSlide);
+          out.push({ title: total > 1 ? `${title} (${part}/${total})` : title, lines: lines.slice(i, i + perSlide) });
+        }
+        return out;
+      }
+
+      function buildBookExportSpec(book, selectedIds = null) {
+        const pick = (arr) => selectedIds ? arr.filter((x) => selectedIds.has(x.id)) : arr;
+        const safeBase = (book.title || '导出内容').replace(/[\\/:*?"<>|]/g, '_');
+
+        if (book.type === 'vault') {
+          const items = pick(book.secrets || []);
+          const rows = items.map((s) => [s.secret, s.label || '-', s.used ? '已使用' : '未使用', fmtFull(s.createdAt)]);
+          const lines = items.map((s, i) => `${i + 1}. ${s.secret}${s.label ? ` (${s.label})` : ''} [${s.used ? '已使用' : '未使用'}]`);
+          return {
+            title: book.title,
+            subtitle: `密钥本 · 共 ${items.length} 条记录`,
+            filenameBase: safeBase,
+            columns: ['密钥 / 卡密', '备注说明', '状态', '放入时间'],
+            rows,
+            slides: paginateSlideLines(book.title, lines, 7),
+            plainText: `${book.title}（${items.length} 条）\n` + lines.join('\n'),
+          };
+        }
+        if (book.type === 'account') {
+          const rows = [];
+          const lines = [];
+          (book.accounts || []).forEach((g) => {
+            g.creds.forEach((c) => {
+              if (selectedIds && !selectedIds.has(c.id)) return;
+              rows.push([g.platform, g.siteUrl || '-', c.username, c.password]);
+              lines.push(`${g.platform}${g.siteUrl ? ` (${g.siteUrl})` : ''} | 账号: ${c.username} | 密码: ${c.password}`);
+            });
+          });
+          return {
+            title: book.title,
+            subtitle: `账号本 · 共 ${rows.length} 条账号`,
+            filenameBase: safeBase,
+            columns: ['平台/软件', '网址', '账号', '密码'],
+            rows,
+            slides: paginateSlideLines(book.title, lines, 6),
+            plainText: `${book.title}（${rows.length} 条）\n` + lines.join('\n'),
+          };
+        }
+        if (book.type === 'ledger') {
+          const items = pick(book.ledger || []);
+          const rows = items.map((e) => [fmtFull(e.createdAt), e.isExpense ? '支出' : '收入', e.category, e.amount.toFixed(2), e.remark || '-']);
+          const lines = items.map((e) => `${e.isExpense ? '-' : '+'}¥${e.amount.toFixed(2)} · ${e.category}${e.remark ? ` (${e.remark})` : ''} · ${fmtRel(e.createdAt)}`);
+          return {
+            title: book.title,
+            subtitle: `记账本 · 共 ${items.length} 笔流水`,
+            filenameBase: safeBase,
+            columns: ['时间', '类型', '分类', '金额(元)', '备注'],
+            numericCols: [3],
+            rows,
+            slides: paginateSlideLines(book.title, lines, 7),
+            plainText: `${book.title}（${items.length} 笔）\n` + lines.join('\n'),
+          };
+        }
+        if (book.type === 'reminder') {
+          const items = pick(book.reminders || []);
+          const rows = items.map((r) => [r.title, r.cycle, r.time || '-', r.streak || 0, r.note || '-']);
+          const lines = items.map((r) => `• ${r.title}（${r.cycle} ${r.time || ''}）${r.note ? ` - ${r.note}` : ''}`);
+          return {
+            title: book.title,
+            subtitle: `生活提醒 · 共 ${items.length} 项`,
+            filenameBase: safeBase,
+            columns: ['提醒事项', '重复周期', '时间', '连续次数', '备注'],
+            numericCols: [3],
+            rows,
+            slides: paginateSlideLines(book.title, lines, 7),
+            plainText: `${book.title}（${items.length} 项）\n` + lines.join('\n'),
+          };
+        }
+        if (book.type === 'vocab') {
+          const items = pick(book.vocab || []);
+          const rows = items.map((v) => [v.word || v.en || '', v.phonetic || '', v.zh || v.meaning || '']);
+          const lines = items.map((v) => `${v.word || v.en || ''}${v.phonetic ? `  ${v.phonetic}` : ''}${v.zh || v.meaning ? `  —  ${v.zh || v.meaning}` : ''}`);
+          return {
+            title: book.title,
+            subtitle: `英语本 · 共 ${items.length} 条词汇`,
+            filenameBase: safeBase,
+            columns: ['英文单词/短句', '音标', '中文释义'],
+            rows,
+            slides: paginateSlideLines(book.title, lines, 7),
+            plainText: `${book.title}（${items.length} 词）\n` + lines.join('\n'),
+          };
+        }
+        // note 笔记本
+        const notes = pick(book.notes || []);
+        const sections = notes.map((n) => ({
+          title: n.title || '无标题笔记',
+          meta: `更新于 ${fmtFull(n.updatedAt || Date.now())}`,
+          body: n.content || '',
+        }));
+        const slides = [];
+        notes.forEach((n) => {
+          const bodyLines = (n.content || '').split(/\r?\n/).filter((x) => x.trim().length);
+          paginateSlideLines(n.title || '无标题笔记', bodyLines.length ? bodyLines : ['（空笔记）'], 7).forEach((s) => slides.push(s));
+        });
+        return {
+          title: book.title,
+          subtitle: `笔记本 · 共 ${notes.length} 篇`,
+          filenameBase: safeBase,
+          sections,
+          columns: [],
+          rows: [],
+          slides,
+          plainText: `${book.title}（${notes.length} 篇）\n\n` + notes.map((n) => `【${n.title || '无标题笔记'}】\n${n.content || ''}`).join('\n\n'),
+        };
+      }
+
+      async function deliverExportFile(filename, blob, mime) {
+        try {
+          if (navigator.share && typeof File !== 'undefined') {
+            const file = new File([blob], filename, { type: mime });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+              await navigator.share({ files: [file], title: filename });
+              toast(`已调起系统分享：${filename}`);
+              return;
+            }
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        toast(`已生成并下载 ${filename}`);
+      }
+
+      function openShareExportSheet(spec) {
+        if (!spec) return;
+        openModal(`
+          <div class="sheet-title"><span>分享 / 导出「${esc(spec.title)}」</span><button class="text-btn" id="sh-close">取消</button></div>
+          <div style="font-size:12px;color:var(--muted);">${esc(spec.subtitle)} · 生成标准文档直接发送给微信 / QQ / 电脑打开</div>
+          <div class="share-grid">
+            <button class="share-opt" id="sh-docx">
+              <div class="share-badge" style="background:#2563eb;">W</div>
+              <div><div style="font-size:13.5px;font-weight:600;">Word 文档</div><div style="font-size:11px;color:var(--muted);">.docx 排版导出</div></div>
+            </button>
+            <button class="share-opt" id="sh-xlsx">
+              <div class="share-badge" style="background:#16a34a;">X</div>
+              <div><div style="font-size:13.5px;font-weight:600;">Excel 表格</div><div style="font-size:11px;color:var(--muted);">.xlsx 清单统计</div></div>
+            </button>
+            <button class="share-opt" id="sh-pptx">
+              <div class="share-badge" style="background:#d97706;">P</div>
+              <div><div style="font-size:13.5px;font-weight:600;">PPT 演示稿</div><div style="font-size:11px;color:var(--muted);">.pptx 分页展示</div></div>
+            </button>
+            <button class="share-opt" id="sh-txt">
+              <div class="share-badge" style="background:#4b5563;">文</div>
+              <div><div style="font-size:13.5px;font-weight:600;">复制纯文本</div><div style="font-size:11px;color:var(--muted);">直接粘贴发聊天</div></div>
+            </button>
+          </div>
+        `, (sh) => {
+          sh.querySelector('#sh-close').onclick = closeModal;
+          sh.querySelector('#sh-docx').onclick = () => {
+            closeModal();
+            deliverExportFile(`${spec.filenameBase}.docx`, buildDocxBlob(spec), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+          };
+          sh.querySelector('#sh-xlsx').onclick = () => {
+            closeModal();
+            deliverExportFile(`${spec.filenameBase}.xlsx`, buildXlsxBlob(spec), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+          };
+          sh.querySelector('#sh-pptx').onclick = () => {
+            closeModal();
+            deliverExportFile(`${spec.filenameBase}.pptx`, buildPptxBlob(spec), 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
+          };
+          sh.querySelector('#sh-txt').onclick = () => {
+            closeModal();
+            copyText(spec.plainText || '', '分享文本');
+          };
+        });
+      }
+
+      function renderBatchBarHtml(selectedSet, allIds) {
+        const allSelected = allIds.length > 0 && allIds.every((id) => selectedSet.has(id));
+        const cnt = selectedSet.size;
+        return `
+          <div class="batch-bar">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button class="batch-btn" id="batch-toggle-all">${allSelected ? '取消全选' : '全选'}</button>
+              <span style="font-size:12px;color:var(--muted);" id="batch-count-lbl">已选 ${cnt}/${allIds.length}</span>
+            </div>
+            <div class="batch-actions">
+              <button class="batch-btn" id="batch-copy" ${cnt === 0 ? 'disabled' : ''}>复制</button>
+              <button class="batch-btn" id="batch-share" ${cnt === 0 ? 'disabled' : ''}>分享</button>
+              <button class="batch-btn danger" id="batch-del" ${cnt === 0 ? 'disabled' : ''}>删除</button>
+              <button class="text-btn" id="batch-done" style="padding:4px 6px;">完成</button>
+            </div>
+          </div>
+        `;
+      }
+
+      function bindBatchBar(container, { selectedSet, allIds, onRefresh, onCopy, onShare, onDelete, onExit }) {
+        container.querySelector('#batch-toggle-all').onclick = () => {
+          const allSelected = allIds.length > 0 && allIds.every((id) => selectedSet.has(id));
+          if (allSelected) selectedSet.clear();
+          else allIds.forEach((id) => selectedSet.add(id));
+          onRefresh();
+        };
+        container.querySelector('#batch-copy').onclick = () => { if (selectedSet.size) onCopy(); };
+        container.querySelector('#batch-share').onclick = () => { if (selectedSet.size) onShare(); };
+        container.querySelector('#batch-del').onclick = () => {
+          if (!selectedSet.size) return;
+          if (!confirm(`确定删除已勾选的 ${selectedSet.size} 项内容吗？此操作不可撤销。`)) return;
+          onDelete();
+        };
+        container.querySelector('#batch-done').onclick = onExit;
+      }
+
+      function renderNoteBookPage(book, opts = {}) {
         const sub = document.getElementById('sub-page');
         sub.classList.remove('hidden');
         const notes = [...(book.notes || [])].sort((a, b) => b.updatedAt - a.updatedAt);
+        const selecting = !!opts.selecting;
+        const sel = opts.selected || new Set();
+        const allIds = notes.map((n) => n.id);
         sub.innerHTML = `
           <div class="appbar">
             <div class="appbar-left">
@@ -1270,36 +1773,68 @@
             </div>
             <div class="appbar-actions">
               <button class="icon-btn" id="nb-ocr" title="拍照识图记笔记" style="width:auto;padding:0 10px;gap:5px;font-size:12.5px;font-weight:500;">${SVG_SCAN}<span>识图</span></button>
+              <button class="icon-btn" id="sub-share" title="导出 / 分享本册">${SVG_SHARE}</button>
+              <button class="icon-btn" id="sub-select" title="批量管理" style="${selecting ? 'color:var(--accent);background:var(--subtle);border-radius:8px;' : ''}">${SVG_CHECKLIST}</button>
               <button class="icon-btn" id="sub-edit" title="设置封面">${SVG_GEAR}</button>
             </div>
           </div>
           <div class="main-scroll">
             <div class="card-list" id="nb-notes">
               ${notes.length === 0 ? '<div style="text-align:center;color:var(--muted);padding:60px 0;">暂无笔记，点击右下角 + 写一条，或右上角“识图”扫书页</div>' : notes.map((n) => `
-                <div class="card" data-nid="${n.id}" style="cursor:pointer;">
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                    <div style="font-size:15px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(n.title || '无标题')}</div>
-                    ${(n.images && n.images.length) ? `<span style="font-size:11px;color:var(--accent);background:var(--subtle);padding:1px 6px;border-radius:6px;flex-shrink:0;">图 ${n.images.length}</span>` : ''}
+                <div class="card" data-nid="${n.id}" style="cursor:pointer;display:flex;align-items:flex-start;gap:10px;">
+                  ${selecting ? `<button class="sel-chk ${sel.has(n.id) ? 'on' : ''}" style="margin-top:2px;">${sel.has(n.id) ? SVG_CHECK : ''}</button>` : ''}
+                  <div style="flex:1;min-width:0;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                      <div style="font-size:15px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(n.title || '无标题')}</div>
+                      ${(n.images && n.images.length) ? `<span style="font-size:11px;color:var(--accent);background:var(--subtle);padding:1px 6px;border-radius:6px;flex-shrink:0;">图 ${n.images.length}</span>` : ''}
+                    </div>
+                    <div style="font-size:13px;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(n.content || '空白内容')}</div>
+                    <div style="font-size:11px;color:var(--muted);margin-top:6px;">${fmtRel(n.updatedAt)}</div>
                   </div>
-                  <div style="font-size:13px;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(n.content || '空白内容')}</div>
-                  <div style="font-size:11px;color:var(--muted);margin-top:6px;">${fmtRel(n.updatedAt)}</div>
                 </div>
               `).join('')}
             </div>
           </div>
-          <button class="fab in-sub" id="nb-add">+</button>
+          ${selecting ? renderBatchBarHtml(sel, allIds) : '<button class="fab in-sub" id="nb-add">+</button>'}
         `;
         sub.querySelector('#sub-back').onclick = closeSubPage;
         sub.querySelector('#sub-edit').onclick = () => openBookForm(book);
-        sub.querySelectorAll('[data-nid]').forEach((el) => el.onclick = () => openNoteEditor(book, el.dataset.nid));
-        sub.querySelector('#nb-add').onclick = () => {
-          const n = { id: uid(), title: '', content: '', images: [], updatedAt: Date.now() };
-          book.notes = book.notes || [];
-          book.notes.unshift(n);
-          book.updatedAt = Date.now();
-          save();
-          openNoteEditor(book, n.id);
-        };
+        sub.querySelector('#sub-share').onclick = () => openShareExportSheet(buildBookExportSpec(book));
+        sub.querySelector('#sub-select').onclick = () => renderNoteBookPage(book, { selecting: !selecting, selected: new Set() });
+        sub.querySelectorAll('[data-nid]').forEach((el) => el.onclick = () => {
+          const nid = el.dataset.nid;
+          if (selecting) {
+            if (sel.has(nid)) sel.delete(nid); else sel.add(nid);
+            renderNoteBookPage(book, { selecting: true, selected: sel });
+          } else {
+            openNoteEditor(book, nid);
+          }
+        });
+        if (selecting) {
+          bindBatchBar(sub, {
+            selectedSet: sel,
+            allIds,
+            onRefresh: () => renderNoteBookPage(book, { selecting: true, selected: sel }),
+            onCopy: () => copyText(buildBookExportSpec(book, sel).plainText, `已选 ${sel.size} 篇笔记`),
+            onShare: () => openShareExportSheet(buildBookExportSpec(book, sel)),
+            onDelete: () => {
+              const cnt = sel.size;
+              book.notes = (book.notes || []).filter((n) => !sel.has(n.id));
+              book.updatedAt = Date.now();
+              save(); renderNoteBookPage(book, { selecting: false }); toast(`已删除 ${cnt} 篇笔记`);
+            },
+            onExit: () => renderNoteBookPage(book, { selecting: false }),
+          });
+        } else {
+          sub.querySelector('#nb-add').onclick = () => {
+            const n = { id: uid(), title: '', content: '', images: [], updatedAt: Date.now() };
+            book.notes = book.notes || [];
+            book.notes.unshift(n);
+            book.updatedAt = Date.now();
+            save();
+            openNoteEditor(book, n.id);
+          };
+        }
         sub.querySelector('#nb-ocr').onclick = () => {
           openNoteOcrModal({
             onApply: ({ text, imageUrl }) => {
@@ -1337,6 +1872,7 @@
               </div>
               <div class="appbar-actions">
                 <button class="icon-btn" id="ed-ocr" title="拍照识图提取文字" style="width:auto;padding:0 10px;gap:5px;font-size:12.5px;font-weight:500;">${SVG_SCAN}<span>识图</span></button>
+                <button class="icon-btn" id="ed-share" title="分享这篇笔记">${SVG_SHARE}</button>
                 <button class="icon-btn" id="ed-del" title="删除笔记" style="color:var(--danger);">${SVG_TRASH}</button>
               </div>
             </div>
@@ -1373,6 +1909,10 @@
           };
           tInp.oninput = cInp.oninput = persistNote;
           sub.querySelector('#ed-back').onclick = () => { persistNote(); renderNoteBookPage(book); };
+          sub.querySelector('#ed-share').onclick = () => {
+            persistNote();
+            openShareExportSheet(buildBookExportSpec({ ...book, title: note.title || book.title, notes: [note] }));
+          };
           sub.querySelector('#ed-del').onclick = () => {
             book.notes = book.notes.filter((n) => n.id !== note.id);
             save(); renderNoteBookPage(book); toast('已删除笔记');
@@ -1429,13 +1969,16 @@
       }
 
       /* 2. 密钥本表格页 */
-      function renderVaultPage(book, filter = 'all') {
+      function renderVaultPage(book, filter = 'all', opts = {}) {
         const sub = document.getElementById('sub-page');
         sub.classList.remove('hidden');
         const all = book.secrets || [];
         const unused = all.filter((s) => !s.used).length;
         const used = all.length - unused;
         const list = all.filter((s) => filter === 'all' || (filter === 'unused' ? !s.used : s.used));
+        const selecting = !!opts.selecting;
+        const sel = opts.selected || new Set();
+        const allIds = list.map((s) => s.id);
 
         sub.innerHTML = `
           <div class="appbar">
@@ -1446,7 +1989,11 @@
                 ${book.desc ? `<div class="appbar-sub">${esc(book.desc)}</div>` : ''}
               </div>
             </div>
-            <button class="icon-btn" id="sub-edit">⚙</button>
+            <div class="appbar-actions">
+              <button class="icon-btn" id="sub-share" title="导出 / 分享密钥本">${SVG_SHARE}</button>
+              <button class="icon-btn" id="sub-select" title="批量勾选删除或复制" style="${selecting ? 'color:var(--accent);background:var(--subtle);border-radius:8px;' : ''}">${SVG_CHECKLIST}</button>
+              <button class="icon-btn" id="sub-edit">${SVG_GEAR}</button>
+            </div>
           </div>
           <div class="pill-row">
             <button class="chip ${filter==='all'?'active':''}" data-vf="all">全部 (${all.length})</button>
@@ -1456,13 +2003,15 @@
           <div class="main-scroll">
             <div class="vault-table">
               <div class="vault-head">
+                ${selecting ? '<div style="width:28px;"></div>' : ''}
                 <div class="v-col-sec">密钥 / 号码</div>
                 <div class="v-col-copy">复制</div>
                 <div class="v-col-chk">已用</div>
                 <div class="v-col-more">···</div>
               </div>
               ${list.length === 0 ? '<div style="padding:28px;text-align:center;color:var(--muted);font-size:13px;">暂无记录</div>' : list.map((s) => `
-                <div class="vault-row">
+                <div class="vault-row" data-vrow="${s.id}" style="${selecting ? 'cursor:pointer;' : ''}">
+                  ${selecting ? `<div style="width:28px;display:flex;align-items:center;"><button class="sel-chk ${sel.has(s.id) ? 'on' : ''}">${sel.has(s.id) ? SVG_CHECK : ''}</button></div>` : ''}
                   <div class="v-col-sec">
                     <div class="v-code ${s.used ? 'used' : ''}">${esc(maskPartial(s.secret, s.used))}</div>
                     ${s.label ? `<div class="v-lbl">${esc(s.label)}</div>` : ''}
@@ -1474,11 +2023,38 @@
               `).join('')}
             </div>
           </div>
-          <button class="fab in-sub" id="v-add">+</button>
+          ${selecting ? renderBatchBarHtml(sel, allIds) : '<button class="fab in-sub" id="v-add">+</button>'}
         `;
         sub.querySelector('#sub-back').onclick = closeSubPage;
         sub.querySelector('#sub-edit').onclick = () => openBookForm(book);
-        sub.querySelectorAll('[data-vf]').forEach((b) => b.onclick = () => renderVaultPage(book, b.dataset.vf));
+        sub.querySelector('#sub-share').onclick = () => openShareExportSheet(buildBookExportSpec(book));
+        sub.querySelector('#sub-select').onclick = () => renderVaultPage(book, filter, { selecting: !selecting, selected: new Set() });
+        sub.querySelectorAll('[data-vf]').forEach((b) => b.onclick = () => renderVaultPage(book, b.dataset.vf, { selecting, selected: new Set() }));
+        if (selecting) {
+          sub.querySelectorAll('[data-vrow]').forEach((row) => row.onclick = (e) => {
+            if (e.target.closest('[data-copy],[data-chk],[data-more]')) return;
+            const id = row.dataset.vrow;
+            if (sel.has(id)) sel.delete(id); else sel.add(id);
+            renderVaultPage(book, filter, { selecting: true, selected: sel });
+          });
+          bindBatchBar(sub, {
+            selectedSet: sel,
+            allIds,
+            onRefresh: () => renderVaultPage(book, filter, { selecting: true, selected: sel }),
+            onCopy: () => {
+              const chosen = all.filter((x) => sel.has(x.id)).map((x) => x.secret);
+              copyText(chosen.join('\n'), `已选 ${chosen.length} 条密钥`);
+            },
+            onShare: () => openShareExportSheet(buildBookExportSpec(book, sel)),
+            onDelete: () => {
+              const cnt = sel.size;
+              book.secrets = all.filter((x) => !sel.has(x.id));
+              book.updatedAt = Date.now();
+              save(); renderVaultPage(book, filter, { selecting: false }); toast(`已删除 ${cnt} 条密钥`);
+            },
+            onExit: () => renderVaultPage(book, filter, { selecting: false }),
+          });
+        }
         sub.querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => {
           const item = all.find((x) => x.id === b.dataset.copy);
           if (item) copyText(item.secret, '密钥');
@@ -1513,32 +2089,39 @@
             };
           });
         });
-        sub.querySelector('#v-add').onclick = () => {
-          openModal(`
-            <div class="sheet-title">添加密钥 / 卡密</div>
-            <textarea class="inp" id="v-inp" rows="3" placeholder="输入密钥（支持多行批量粘贴）"></textarea>
-            <input class="inp" id="v-lbl" placeholder="备注说明（可选）" />
-            <button class="btn-primary" id="v-save">添加到表格</button>
-          `, (sh) => {
-            sh.querySelector('#v-save').onclick = () => {
-              const lines = sh.querySelector('#v-inp').value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
-              const lbl = sh.querySelector('#v-lbl').value.trim();
-              if (!lines.length) return;
-              book.secrets = book.secrets || [];
-              lines.reverse().forEach((sec) => book.secrets.unshift({ id: uid(), secret: sec, label: lbl, used: false, createdAt: Date.now(), usedAt: null }));
-              book.updatedAt = Date.now();
-              save(); closeModal(); renderVaultPage(book, filter);
-            };
-          });
-        };
+        if (!selecting) {
+          sub.querySelector('#v-add').onclick = () => {
+            openModal(`
+              <div class="sheet-title">添加密钥 / 卡密</div>
+              <textarea class="inp" id="v-inp" rows="3" placeholder="输入密钥（支持多行批量粘贴）"></textarea>
+              <input class="inp" id="v-lbl" placeholder="备注说明（可选）" />
+              <button class="btn-primary" id="v-save">添加到表格</button>
+            `, (sh) => {
+              sh.querySelector('#v-save').onclick = () => {
+                const lines = sh.querySelector('#v-inp').value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+                const lbl = sh.querySelector('#v-lbl').value.trim();
+                if (!lines.length) return;
+                book.secrets = book.secrets || [];
+                lines.reverse().forEach((sec) => book.secrets.unshift({ id: uid(), secret: sec, label: lbl, used: false, createdAt: Date.now(), usedAt: null }));
+                book.updatedAt = Date.now();
+                save(); closeModal(); renderVaultPage(book, filter);
+              };
+            });
+          };
+        }
       }
 
       /* 3. 账号本页面 */
-      function renderAccountPage(book, query = '') {
+      function renderAccountPage(book, query = '', opts = {}) {
         const sub = document.getElementById('sub-page');
         sub.classList.remove('hidden');
         const q = query.trim().toLowerCase();
         const groups = (book.accounts || []).filter((g) => !q || (g.platform + g.siteUrl).toLowerCase().includes(q));
+        const selecting = !!opts.selecting;
+        const sel = opts.selected || new Set();
+        const allCredRows = [];
+        groups.forEach((g) => g.creds.forEach((c) => allCredRows.push({ g, c })));
+        const allIds = allCredRows.map((x) => x.c.id);
 
         sub.innerHTML = `
           <div class="appbar">
@@ -1549,19 +2132,24 @@
                 ${book.desc ? `<div class="appbar-sub">${esc(book.desc)}</div>` : ''}
               </div>
             </div>
-            <button class="icon-btn" id="sub-edit">⚙</button>
+            <div class="appbar-actions">
+              <button class="icon-btn" id="sub-share" title="导出 / 分享账号本">${SVG_SHARE}</button>
+              <button class="icon-btn" id="sub-select" title="批量勾选删除或复制" style="${selecting ? 'color:var(--accent);background:var(--subtle);border-radius:8px;' : ''}">${SVG_CHECKLIST}</button>
+              <button class="icon-btn" id="sub-edit">${SVG_GEAR}</button>
+            </div>
           </div>
           <div class="search-wrap"><input class="search-input" id="acc-q" placeholder="搜索软件名或网址..." value="${esc(query)}" /></div>
           <div class="main-scroll">
             <div class="card-list">
               ${groups.length === 0 ? '<div style="text-align:center;color:var(--muted);padding:48px 0;">暂无账号，点击右下角 + 添加</div>' : groups.map((g) => `
                 <div class="acc-card">
-                  <div class="acc-head">
+                  <div class="acc-head" data-grp-toggle="${g.id}" style="${selecting ? 'cursor:pointer;' : ''}">
                     <span style="font-size:13.5px;font-weight:600;">${esc(g.siteUrl ? `${g.platform} · ${g.siteUrl}` : g.platform)}</span>
-                    <button class="text-btn" style="padding:2px 6px;font-size:12px;" data-add-cred="${g.id}">+ 加账号</button>
+                    ${selecting ? `<span style="font-size:11.5px;color:var(--accent);">点此全选本组</span>` : `<button class="text-btn" style="padding:2px 6px;font-size:12px;" data-add-cred="${g.id}">+ 加账号</button>`}
                   </div>
                   ${g.creds.map((c) => `
-                    <div class="acc-row">
+                    <div class="acc-row" data-arow="${c.id}" style="${selecting ? 'cursor:pointer;' : ''}">
+                      ${selecting ? `<button class="sel-chk ${sel.has(c.id) ? 'on' : ''}">${sel.has(c.id) ? SVG_CHECK : ''}</button>` : ''}
                       <div class="acc-half">
                         <span class="acc-val">${esc(maskPartial(c.username))}</span>
                         <button class="copy-icon-btn" title="复制账号" aria-label="复制账号" data-cu="${g.id}|${c.id}">${SVG_COPY}</button>
@@ -1578,11 +2166,45 @@
               `).join('')}
             </div>
           </div>
-          <button class="fab in-sub" id="acc-add">+</button>
+          ${selecting ? renderBatchBarHtml(sel, allIds) : '<button class="fab in-sub" id="acc-add">+</button>'}
         `;
         sub.querySelector('#sub-back').onclick = closeSubPage;
         sub.querySelector('#sub-edit').onclick = () => openBookForm(book);
-        sub.querySelector('#acc-q').oninput = (e) => renderAccountPage(book, e.target.value);
+        sub.querySelector('#sub-share').onclick = () => openShareExportSheet(buildBookExportSpec(book));
+        sub.querySelector('#sub-select').onclick = () => renderAccountPage(book, query, { selecting: !selecting, selected: new Set() });
+        sub.querySelector('#acc-q').oninput = (e) => renderAccountPage(book, e.target.value, { selecting, selected: sel });
+        if (selecting) {
+          sub.querySelectorAll('[data-grp-toggle]').forEach((hdr) => hdr.onclick = () => {
+            const grp = groups.find((x) => x.id === hdr.dataset.grpToggle);
+            if (!grp) return;
+            const allInGrp = grp.creds.length > 0 && grp.creds.every((c) => sel.has(c.id));
+            grp.creds.forEach((c) => allInGrp ? sel.delete(c.id) : sel.add(c.id));
+            renderAccountPage(book, query, { selecting: true, selected: sel });
+          });
+          sub.querySelectorAll('[data-arow]').forEach((row) => row.onclick = (e) => {
+            if (e.target.closest('[data-cu],[data-cp],[data-am]')) return;
+            const cid = row.dataset.arow;
+            if (sel.has(cid)) sel.delete(cid); else sel.add(cid);
+            renderAccountPage(book, query, { selecting: true, selected: sel });
+          });
+          bindBatchBar(sub, {
+            selectedSet: sel,
+            allIds,
+            onRefresh: () => renderAccountPage(book, query, { selecting: true, selected: sel }),
+            onCopy: () => copyText(buildBookExportSpec(book, sel).plainText, `已选 ${sel.size} 条账号`),
+            onShare: () => openShareExportSheet(buildBookExportSpec(book, sel)),
+            onDelete: () => {
+              const cnt = sel.size;
+              book.accounts = (book.accounts || []).map((g) => ({
+                ...g,
+                creds: g.creds.filter((c) => !sel.has(c.id)),
+              })).filter((g) => g.creds.length > 0);
+              book.updatedAt = Date.now();
+              save(); renderAccountPage(book, query, { selecting: false }); toast(`已删除 ${cnt} 条账号`);
+            },
+            onExit: () => renderAccountPage(book, query, { selecting: false }),
+          });
+        }
         sub.querySelectorAll('[data-cu]').forEach((b) => b.onclick = () => {
           const [gid, cid] = b.dataset.cu.split('|');
           const c = book.accounts.find((x) => x.id === gid)?.creds.find((y) => y.id === cid);
@@ -1638,44 +2260,53 @@
             };
           });
         });
-        sub.querySelector('#acc-add').onclick = () => {
-          openModal(`
-            <div class="sheet-title">添加软件 / 网站账号</div>
-            <input class="inp" id="ng-p" placeholder="软件或平台名称（如 GitHub）" />
-            <input class="inp" id="ng-url" placeholder="网址（可选，如 github.com）" />
-            <input class="inp" id="ng-u" placeholder="账号" />
-            <input class="inp" id="ng-pw" placeholder="密码" />
-            <button class="btn-primary" id="ng-save">保存</button>
-          `, (sh) => {
-            sh.querySelector('#ng-save').onclick = () => {
-              const p = sh.querySelector('#ng-p').value.trim();
-              const url = sh.querySelector('#ng-url').value.trim();
-              const u = sh.querySelector('#ng-u').value.trim();
-              const pw = sh.querySelector('#ng-pw').value.trim();
-              if (!p || !u || !pw) return;
-              book.accounts = book.accounts || [];
-              book.accounts.unshift({ id: uid(), platform: p, siteUrl: url, creds: [{ id: uid(), username: u, password: pw }] });
-              book.updatedAt = Date.now();
-              save(); closeModal(); renderAccountPage(book, query);
-            };
-          });
-        };
+        if (!selecting) {
+          sub.querySelector('#acc-add').onclick = () => {
+            openModal(`
+              <div class="sheet-title">添加软件 / 网站账号</div>
+              <input class="inp" id="ng-p" placeholder="软件或平台名称（如 GitHub）" />
+              <input class="inp" id="ng-url" placeholder="网址（可选，如 github.com）" />
+              <input class="inp" id="ng-u" placeholder="账号" />
+              <input class="inp" id="ng-pw" placeholder="密码" />
+              <button class="btn-primary" id="ng-save">保存</button>
+            `, (sh) => {
+              sh.querySelector('#ng-save').onclick = () => {
+                const p = sh.querySelector('#ng-p').value.trim();
+                const url = sh.querySelector('#ng-url').value.trim();
+                const u = sh.querySelector('#ng-u').value.trim();
+                const pw = sh.querySelector('#ng-pw').value.trim();
+                if (!p || !u || !pw) return;
+                book.accounts = book.accounts || [];
+                book.accounts.unshift({ id: uid(), platform: p, siteUrl: url, creds: [{ id: uid(), username: u, password: pw }] });
+                book.updatedAt = Date.now();
+                save(); closeModal(); renderAccountPage(book, query);
+              };
+            });
+          };
+        }
       }
 
       /* 4. 记账本页面 */
-      function renderLedgerPage(book) {
+      function renderLedgerPage(book, opts = {}) {
         const sub = document.getElementById('sub-page');
         sub.classList.remove('hidden');
         const entries = book.ledger || [];
         const exp = entries.filter((e) => e.isExpense).reduce((s, e) => s + e.amount, 0);
         const inc = entries.filter((e) => !e.isExpense).reduce((s, e) => s + e.amount, 0);
+        const selecting = !!opts.selecting;
+        const sel = opts.selected || new Set();
+        const allIds = entries.map((e) => e.id);
         sub.innerHTML = `
           <div class="appbar">
             <div class="appbar-left">
               <button class="icon-btn" id="sub-back">‹</button>
               <span class="appbar-title" style="font-size:17px;">${esc(book.title)}</span>
             </div>
-            <button class="icon-btn" id="sub-edit">⚙</button>
+            <div class="appbar-actions">
+              <button class="icon-btn" id="sub-share" title="导出 / 分享账单">${SVG_SHARE}</button>
+              <button class="icon-btn" id="sub-select" title="批量管理" style="${selecting ? 'color:var(--accent);background:var(--subtle);border-radius:8px;' : ''}">${SVG_CHECKLIST}</button>
+              <button class="icon-btn" id="sub-edit">${SVG_GEAR}</button>
+            </div>
           </div>
           <div style="padding:4px 14px 10px;">
             <div class="card" style="display:flex;justify-content:space-between;">
@@ -1686,55 +2317,80 @@
           </div>
           <div class="main-scroll">
             <div class="card-list">
-              ${entries.map((e) => `
-                <div class="card" style="display:flex;align-items:center;gap:10px;">
+              ${entries.length === 0 ? '<div style="text-align:center;color:var(--muted);padding:48px 0;">暂无流水记录</div>' : entries.map((e) => `
+                <div class="card" data-lrow="${e.id}" style="display:flex;align-items:center;gap:10px;${selecting ? 'cursor:pointer;' : ''}">
+                  ${selecting ? `<button class="sel-chk ${sel.has(e.id) ? 'on' : ''}">${sel.has(e.id) ? SVG_CHECK : ''}</button>` : ''}
                   <span class="mini-btn">${esc(e.category)}</span>
                   <div style="flex:1;min-width:0;">
                     <div style="font-size:14px;font-weight:500;">${esc(e.remark || e.category)}</div>
                     <div style="font-size:11px;color:var(--muted);">${fmtRel(e.createdAt)}</div>
                   </div>
                   <strong style="font-size:15px;color:${e.isExpense ? 'var(--text)' : 'var(--success)'};">${e.isExpense ? '-' : '+'}¥${e.amount.toFixed(2)}</strong>
-                  <button class="icon-btn" style="width:28px;height:28px;color:var(--muted);" data-ldel="${e.id}">✕</button>
+                  ${selecting ? '' : `<button class="icon-btn" style="width:28px;height:28px;color:var(--muted);" data-ldel="${e.id}">✕</button>`}
                 </div>
               `).join('')}
             </div>
           </div>
-          <button class="fab fab-extended in-sub" id="led-add">+ 记一笔</button>
+          ${selecting ? renderBatchBarHtml(sel, allIds) : '<button class="fab fab-extended in-sub" id="led-add">+ 记一笔</button>'}
         `;
         sub.querySelector('#sub-back').onclick = closeSubPage;
         sub.querySelector('#sub-edit').onclick = () => openBookForm(book);
+        sub.querySelector('#sub-share').onclick = () => openShareExportSheet(buildBookExportSpec(book));
+        sub.querySelector('#sub-select').onclick = () => renderLedgerPage(book, { selecting: !selecting, selected: new Set() });
         sub.querySelectorAll('[data-ldel]').forEach((b) => b.onclick = () => {
           book.ledger = book.ledger.filter((x) => x.id !== b.dataset.ldel);
           save(); renderLedgerPage(book);
         });
-        sub.querySelector('#led-add').onclick = () => {
-          let isExp = true;
-          openModal(`
-            <div class="sheet-title">记一笔</div>
-            <div class="pill-row" style="padding:0 0 10px;">
-              <button class="chip active" data-lt="1">支出</button>
-              <button class="chip" data-lt="0">收入</button>
-            </div>
-            <input class="inp" id="la" type="number" step="0.01" placeholder="金额（元）" />
-            <input class="inp" id="lc" value="餐饮" placeholder="分类（餐饮/交通/购物）" />
-            <input class="inp" id="lr" placeholder="备注（可选）" />
-            <button class="btn-primary" id="ls">保存</button>
-          `, (sh) => {
-            sh.querySelectorAll('[data-lt]').forEach((btn) => btn.onclick = () => {
-              isExp = btn.dataset.lt === '1';
-              sh.querySelectorAll('[data-lt]').forEach((x) => x.classList.toggle('active', x === btn));
-              sh.querySelector('#lc').value = isExp ? '餐饮' : '兼职';
-            });
-            sh.querySelector('#ls').onclick = () => {
-              const amt = parseFloat(sh.querySelector('#la').value);
-              if (!(amt > 0)) return;
-              book.ledger = book.ledger || [];
-              book.ledger.unshift({ id: uid(), amount: amt, isExpense: isExp, category: sh.querySelector('#lc').value.trim() || '其他', remark: sh.querySelector('#lr').value.trim(), createdAt: Date.now() });
-              book.updatedAt = Date.now();
-              save(); closeModal(); renderLedgerPage(book);
-            };
+        if (selecting) {
+          sub.querySelectorAll('[data-lrow]').forEach((row) => row.onclick = () => {
+            const id = row.dataset.lrow;
+            if (sel.has(id)) sel.delete(id); else sel.add(id);
+            renderLedgerPage(book, { selecting: true, selected: sel });
           });
-        };
+          bindBatchBar(sub, {
+            selectedSet: sel,
+            allIds,
+            onRefresh: () => renderLedgerPage(book, { selecting: true, selected: sel }),
+            onCopy: () => copyText(buildBookExportSpec(book, sel).plainText, `已选 ${sel.size} 笔流水`),
+            onShare: () => openShareExportSheet(buildBookExportSpec(book, sel)),
+            onDelete: () => {
+              const cnt = sel.size;
+              book.ledger = entries.filter((x) => !sel.has(x.id));
+              book.updatedAt = Date.now();
+              save(); renderLedgerPage(book, { selecting: false }); toast(`已删除 ${cnt} 笔流水`);
+            },
+            onExit: () => renderLedgerPage(book, { selecting: false }),
+          });
+        } else {
+          sub.querySelector('#led-add').onclick = () => {
+            let isExp = true;
+            openModal(`
+              <div class="sheet-title">记一笔</div>
+              <div class="pill-row" style="padding:0 0 10px;">
+                <button class="chip active" data-lt="1">支出</button>
+                <button class="chip" data-lt="0">收入</button>
+              </div>
+              <input class="inp" id="la" type="number" step="0.01" placeholder="金额（元）" />
+              <input class="inp" id="lc" value="餐饮" placeholder="分类（餐饮/交通/购物）" />
+              <input class="inp" id="lr" placeholder="备注（可选）" />
+              <button class="btn-primary" id="ls">保存</button>
+            `, (sh) => {
+              sh.querySelectorAll('[data-lt]').forEach((btn) => btn.onclick = () => {
+                isExp = btn.dataset.lt === '1';
+                sh.querySelectorAll('[data-lt]').forEach((x) => x.classList.toggle('active', x === btn));
+                sh.querySelector('#lc').value = isExp ? '餐饮' : '兼职';
+              });
+              sh.querySelector('#ls').onclick = () => {
+                const amt = parseFloat(sh.querySelector('#la').value);
+                if (!(amt > 0)) return;
+                book.ledger = book.ledger || [];
+                book.ledger.unshift({ id: uid(), amount: amt, isExpense: isExp, category: sh.querySelector('#lc').value.trim() || '其他', remark: sh.querySelector('#lr').value.trim(), createdAt: Date.now() });
+                book.updatedAt = Date.now();
+                save(); closeModal(); renderLedgerPage(book);
+              };
+            });
+          };
+        }
       }
 
       /* 5. 生活提醒本页面 */
@@ -1747,12 +2403,15 @@
         return Math.abs(now - d) < 7 * 86400000;
       }
 
-      function renderReminderPage(book, filter = 'all') {
+      function renderReminderPage(book, filter = 'all', opts = {}) {
         const sub = document.getElementById('sub-page');
         sub.classList.remove('hidden');
         const all = book.reminders || [];
         const doneCount = all.filter(isDoneThisPeriod).length;
         const list = all.filter((r) => filter === 'all' || (filter === 'done' ? isDoneThisPeriod(r) : !isDoneThisPeriod(r)));
+        const selecting = !!opts.selecting;
+        const sel = opts.selected || new Set();
+        const allIds = list.map((r) => r.id);
 
         sub.innerHTML = `
           <div class="appbar">
@@ -1763,7 +2422,11 @@
                 ${book.desc ? `<div class="appbar-sub">${esc(book.desc)}</div>` : ''}
               </div>
             </div>
-            <button class="icon-btn" id="sub-edit">⚙</button>
+            <div class="appbar-actions">
+              <button class="icon-btn" id="sub-share" title="导出 / 分享提醒">${SVG_SHARE}</button>
+              <button class="icon-btn" id="sub-select" title="批量管理" style="${selecting ? 'color:var(--accent);background:var(--subtle);border-radius:8px;' : ''}">${SVG_CHECKLIST}</button>
+              <button class="icon-btn" id="sub-edit">${SVG_GEAR}</button>
+            </div>
           </div>
           <div class="pill-row">
             <button class="chip ${filter==='all'?'active':''}" data-rf="all">全部 (${all.length})</button>
@@ -1775,23 +2438,46 @@
               ${list.map((r) => {
                 const done = isDoneThisPeriod(r);
                 return `
-                  <div class="card" style="display:flex;align-items:center;gap:8px;">
+                  <div class="card" data-rrow="${r.id}" style="display:flex;align-items:center;gap:8px;${selecting ? 'cursor:pointer;' : ''}">
+                    ${selecting ? `<button class="sel-chk ${sel.has(r.id) ? 'on' : ''}">${sel.has(r.id) ? SVG_CHECK : ''}</button>` : ''}
                     <div style="flex:1;min-width:0;">
                       <div style="font-size:14.5px;font-weight:600;${done ? 'color:var(--muted);' : ''}">${esc(r.title)}</div>
                       <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${esc(r.cycle)} ${esc(r.time)}${r.streak ? ` · 已连续 ${r.streak} 次` : ''}${r.note ? ` · ${esc(r.note)}` : ''}</div>
                     </div>
-                    <button class="mini-btn" data-sign="${r.id}" style="${done ? '' : 'background:var(--primary);color:var(--on-primary);'}padding:6px 12px;">${done ? '✓ 已签' : '签到'}</button>
-                    <button class="icon-btn" style="width:28px;height:28px;color:var(--muted);" data-rdel="${r.id}">🗑</button>
+                    ${selecting ? '' : `<button class="mini-btn" data-sign="${r.id}" style="${done ? '' : 'background:var(--primary);color:var(--on-primary);'}padding:6px 12px;">${done ? '✓ 已签' : '签到'}</button><button class="icon-btn" style="width:28px;height:28px;color:var(--muted);" data-rdel="${r.id}">🗑</button>`}
                   </div>
                 `;
               }).join('')}
             </div>
           </div>
-          <button class="fab in-sub" id="rem-add">+</button>
+          ${selecting ? renderBatchBarHtml(sel, allIds) : '<button class="fab in-sub" id="rem-add">+</button>'}
         `;
         sub.querySelector('#sub-back').onclick = closeSubPage;
         sub.querySelector('#sub-edit').onclick = () => openBookForm(book);
-        sub.querySelectorAll('[data-rf]').forEach((b) => b.onclick = () => renderReminderPage(book, b.dataset.rf));
+        sub.querySelector('#sub-share').onclick = () => openShareExportSheet(buildBookExportSpec(book));
+        sub.querySelector('#sub-select').onclick = () => renderReminderPage(book, filter, { selecting: !selecting, selected: new Set() });
+        sub.querySelectorAll('[data-rf]').forEach((b) => b.onclick = () => renderReminderPage(book, b.dataset.rf, { selecting, selected: new Set() }));
+        if (selecting) {
+          sub.querySelectorAll('[data-rrow]').forEach((row) => row.onclick = () => {
+            const id = row.dataset.rrow;
+            if (sel.has(id)) sel.delete(id); else sel.add(id);
+            renderReminderPage(book, filter, { selecting: true, selected: sel });
+          });
+          bindBatchBar(sub, {
+            selectedSet: sel,
+            allIds,
+            onRefresh: () => renderReminderPage(book, filter, { selecting: true, selected: sel }),
+            onCopy: () => copyText(buildBookExportSpec(book, sel).plainText, `已选 ${sel.size} 项提醒`),
+            onShare: () => openShareExportSheet(buildBookExportSpec(book, sel)),
+            onDelete: () => {
+              const cnt = sel.size;
+              book.reminders = all.filter((x) => !sel.has(x.id));
+              book.updatedAt = Date.now();
+              save(); renderReminderPage(book, filter, { selecting: false }); toast(`已删除 ${cnt} 项提醒`);
+            },
+            onExit: () => renderReminderPage(book, filter, { selecting: false }),
+          });
+        }
         sub.querySelectorAll('[data-sign]').forEach((b) => b.onclick = () => {
           const item = all.find((x) => x.id === b.dataset.sign);
           if (!item) return;
@@ -1807,30 +2493,299 @@
           book.reminders = book.reminders.filter((x) => x.id !== b.dataset.rdel);
           save(); renderReminderPage(book, filter);
         });
-        sub.querySelector('#rem-add').onclick = () => {
-          let cyc = '每天';
-          openModal(`
-            <div class="sheet-title">添加生活提醒 / 软件签到</div>
-            <input class="inp" id="rt" placeholder="提醒内容（如：B站每日签到）" />
-            <div class="pill-row" style="padding:0 0 10px;">
-              ${['每天','每周','每月','单次'].map((c) => `<button class="chip ${c===cyc?'active':''}" data-rc="${c}">${c}</button>`).join('')}
-            </div>
-            <input class="inp" id="rtime" value="09:00" placeholder="提醒时间（如 09:00）" />
-            <input class="inp" id="rn" placeholder="备注（可选）" />
-            <button class="btn-primary" id="rs">添加提醒</button>
-          `, (sh) => {
-            sh.querySelectorAll('[data-rc]').forEach((btn) => btn.onclick = () => {
-              cyc = btn.dataset.rc;
-              sh.querySelectorAll('[data-rc]').forEach((x) => x.classList.toggle('active', x === btn));
+        if (!selecting) {
+          sub.querySelector('#rem-add').onclick = () => {
+            let cyc = '每天';
+            openModal(`
+              <div class="sheet-title">添加生活提醒 / 软件签到</div>
+              <input class="inp" id="rt" placeholder="提醒内容（如：B站每日签到）" />
+              <div class="pill-row" style="padding:0 0 10px;">
+                ${['每天','每周','每月','单次'].map((c) => `<button class="chip ${c===cyc?'active':''}" data-rc="${c}">${c}</button>`).join('')}
+              </div>
+              <input class="inp" id="rtime" value="09:00" placeholder="提醒时间（如 09:00）" />
+              <input class="inp" id="rn" placeholder="备注（可选）" />
+              <button class="btn-primary" id="rs">添加提醒</button>
+            `, (sh) => {
+              sh.querySelectorAll('[data-rc]').forEach((btn) => btn.onclick = () => {
+                cyc = btn.dataset.rc;
+                sh.querySelectorAll('[data-rc]').forEach((x) => x.classList.toggle('active', x === btn));
+              });
+              sh.querySelector('#rs').onclick = () => {
+                const t = sh.querySelector('#rt').value.trim();
+                if (!t) return;
+                book.reminders = book.reminders || [];
+                book.reminders.unshift({ id: uid(), title: t, cycle: cyc, time: sh.querySelector('#rtime').value.trim(), note: sh.querySelector('#rn').value.trim(), streak: 0, lastDoneAt: null });
+                book.updatedAt = Date.now();
+                save(); closeModal(); renderReminderPage(book, filter);
+              };
             });
-            sh.querySelector('#rs').onclick = () => {
-              const t = sh.querySelector('#rt').value.trim();
-              if (!t) return;
-              book.reminders = book.reminders || [];
-              book.reminders.unshift({ id: uid(), title: t, cycle: cyc, time: sh.querySelector('#rtime').value.trim(), note: sh.querySelector('#rn').value.trim(), streak: 0, lastDoneAt: null });
+          };
+        }
+      }
+
+      /* 6. 英语本页面（一行一词/句：英文 + 音标 + 中文 + 点击朗读） */
+      function speakEnglish(text, lang = 'en-US', btnEl = null) {
+        const clean = String(text || '').trim();
+        if (!clean) return;
+        document.querySelectorAll('.vocab-speak-active').forEach((el) => el.classList.remove('vocab-speak-active'));
+        if (btnEl) btnEl.classList.add('vocab-speak-active');
+        try {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(clean);
+            utter.lang = lang;
+            utter.rate = 0.92;
+            utter.onend = () => { if (btnEl) btnEl.classList.remove('vocab-speak-active'); };
+            utter.onerror = () => { if (btnEl) btnEl.classList.remove('vocab-speak-active'); };
+            window.speechSynthesis.speak(utter);
+            setTimeout(() => { if (btnEl) btnEl.classList.remove('vocab-speak-active'); }, 2200);
+            return;
+          }
+        } catch {}
+        toast(`朗读：${clean}`);
+        setTimeout(() => { if (btnEl) btnEl.classList.remove('vocab-speak-active'); }, 900);
+      }
+
+      function parseVocabBatchLines(raw) {
+        return String(raw || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((line) => {
+          if (line.includes('|') || line.includes('｜')) {
+            const parts = line.split(/[|｜]/).map((s) => s.trim()).filter(Boolean);
+            const en = parts[0] || '';
+            let phonetic = '', zh = '';
+            if (parts.length >= 3) { phonetic = parts[1]; zh = parts.slice(2).join(' '); }
+            else if (parts.length === 2) {
+              if (/^[/\[].*[/\]]$/.test(parts[1])) phonetic = parts[1];
+              else zh = parts[1];
+            }
+            return { id: uid(), en, phonetic, zh };
+          }
+          const phMatch = line.match(/(\/[^\/]+\/|\[[^\]]+\])/);
+          if (phMatch) {
+            const en = line.slice(0, phMatch.index).trim();
+            const phonetic = phMatch[1].trim();
+            const zh = line.slice(phMatch.index + phMatch[0].length).trim();
+            return { id: uid(), en, phonetic, zh };
+          }
+          const zhIdx = line.search(/[\u4e00-\u9fff]/);
+          if (zhIdx > 0) {
+            return { id: uid(), en: line.slice(0, zhIdx).trim(), phonetic: '', zh: line.slice(zhIdx).trim() };
+          }
+          return { id: uid(), en: line, phonetic: '', zh: '' };
+        }).filter((w) => w.en);
+      }
+
+      function renderVocabPage(book, opts = {}) {
+        const sub = document.getElementById('sub-page');
+        sub.classList.remove('hidden');
+        const query = opts.query ?? '';
+        const hideZh = !!opts.hideZh;
+        const accent = opts.accent || 'en-US';
+        const selecting = !!opts.selecting;
+        const sel = opts.selected || new Set();
+        const all = book.vocab || [];
+        const q = query.trim().toLowerCase();
+        const list = q ? all.filter((v) => `${v.en} ${v.phonetic} ${v.zh}`.toLowerCase().includes(q)) : all;
+        const allIds = list.map((v) => v.id);
+
+        sub.innerHTML = `
+          <div class="appbar">
+            <div class="appbar-left">
+              <button class="icon-btn" id="sub-back">‹</button>
+              <div>
+                <div class="appbar-title" style="font-size:17px;">${esc(book.title)}</div>
+                <div class="appbar-sub">共 ${all.length} 条 · 点击任意行朗读英文</div>
+              </div>
+            </div>
+            <div class="appbar-actions">
+              <button class="icon-btn" id="voc-ocr" title="拍照识图录入单词" style="width:auto;padding:0 8px;gap:4px;font-size:12px;">${SVG_SCAN}<span>识图</span></button>
+              <button class="icon-btn" id="sub-share" title="导出 / 分享英语本">${SVG_SHARE}</button>
+              <button class="icon-btn" id="sub-select" title="批量管理" style="${selecting ? 'color:var(--accent);background:var(--subtle);border-radius:8px;' : ''}">${SVG_CHECKLIST}</button>
+              <button class="icon-btn" id="sub-edit" title="编辑本子">${SVG_GEAR}</button>
+            </div>
+          </div>
+          <div class="search-wrap"><input class="search-input" id="voc-q" placeholder="搜索英文、音标或中文..." value="${esc(query)}" /></div>
+          <div class="pill-row" style="justify-content:space-between;align-items:center;">
+            <div style="display:flex;gap:6px;">
+              <button class="chip ${accent==='en-US'?'active':''}" id="voc-us">美音 US</button>
+              <button class="chip ${accent==='en-GB'?'active':''}" id="voc-uk">英音 UK</button>
+            </div>
+            <button class="chip ${hideZh?'active':''}" id="voc-hide-zh">${hideZh ? '已遮盖中文' : '遮住中文背词'}</button>
+          </div>
+          <div class="main-scroll">
+            <div class="card-list">
+              ${list.length === 0 ? `
+                <div style="text-align:center;color:var(--muted);padding:48px 16px;">
+                  <div style="font-size:14px;font-weight:500;color:var(--text);margin-bottom:6px;">${q ? '没有匹配的词条' : '这本英语本还是空的'}</div>
+                  <div style="font-size:12px;margin-bottom:14px;">一行记录英文、音标和中文释义，点一下即可发音朗读</div>
+                  ${!q && !selecting ? `<button class="btn-primary" id="voc-empty-add" style="width:auto;padding:9px 18px;">+ 添加第一条单词</button>` : ''}
+                </div>
+              ` : list.map((v) => `
+                <div class="card" data-voc-row="${v.id}" style="display:flex;align-items:center;gap:10px;padding:11px 12px;cursor:pointer;">
+                  ${selecting ? `<button class="sel-chk ${sel.has(v.id) ? 'on' : ''}">${sel.has(v.id) ? SVG_CHECK : ''}</button>` : ''}
+                  <div style="flex:1;min-width:0;">
+                    <div style="display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;">
+                      <span style="font-size:15.5px;font-weight:600;color:var(--text);">${esc(v.en)}</span>
+                      ${v.phonetic ? `<span style="font-size:12.5px;color:var(--muted);font-family:ui-sans-serif,system-ui,sans-serif;">${esc(v.phonetic)}</span>` : ''}
+                    </div>
+                    ${v.zh ? `<div class="voc-zh" style="font-size:13px;color:var(--muted);margin-top:4px;${hideZh?'filter:blur(4px);user-select:none;':''}">${esc(v.zh)}</div>` : ''}
+                  </div>
+                  ${selecting ? '' : `<button class="icon-btn" data-voc-speak="${v.id}" title="朗读" style="width:32px;height:32px;border-radius:999px;background:var(--subtle);color:var(--accent);flex-shrink:0;">${SVG_SPEAK}</button><button class="icon-btn" data-voc-more="${v.id}" title="更多" style="width:26px;height:26px;color:var(--muted);flex-shrink:0;">···</button>`}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          ${selecting ? renderBatchBarHtml(sel, allIds) : '<button class="fab in-sub" id="voc-add">+</button>'}
+        `;
+
+        sub.querySelector('#sub-back').onclick = closeSubPage;
+        sub.querySelector('#sub-edit').onclick = () => openBookForm(book);
+        sub.querySelector('#sub-share').onclick = () => openShareExportSheet(buildBookExportSpec(book));
+        sub.querySelector('#sub-select').onclick = () => renderVocabPage(book, { ...opts, selecting: !selecting, selected: new Set() });
+        sub.querySelector('#voc-q').oninput = (e) => renderVocabPage(book, { ...opts, query: e.target.value });
+        sub.querySelector('#voc-us').onclick = () => renderVocabPage(book, { ...opts, accent: 'en-US' });
+        sub.querySelector('#voc-uk').onclick = () => renderVocabPage(book, { ...opts, accent: 'en-GB' });
+        sub.querySelector('#voc-hide-zh').onclick = () => renderVocabPage(book, { ...opts, hideZh: !hideZh });
+
+        sub.querySelectorAll('[data-voc-row]').forEach((row) => row.onclick = (e) => {
+          if (e.target.closest('[data-voc-more]')) return;
+          const id = row.dataset.vocRow;
+          if (selecting) {
+            if (sel.has(id)) sel.delete(id); else sel.add(id);
+            renderVocabPage(book, { ...opts, selecting: true, selected: sel });
+            return;
+          }
+          const item = all.find((x) => x.id === id);
+          if (!item) return;
+          const zhEl = row.querySelector('.voc-zh');
+          if (zhEl && hideZh) zhEl.style.filter = zhEl.style.filter ? '' : 'blur(4px)';
+          const spkBtn = row.querySelector(`[data-voc-speak="${id}"]`);
+          speakEnglish(item.en, accent, spkBtn);
+        });
+        if (selecting) {
+          bindBatchBar(sub, {
+            selectedSet: sel,
+            allIds,
+            onRefresh: () => renderVocabPage(book, { ...opts, selecting: true, selected: sel }),
+            onCopy: () => copyText(buildBookExportSpec(book, sel).plainText, `已选 ${sel.size} 条单词`),
+            onShare: () => openShareExportSheet(buildBookExportSpec(book, sel)),
+            onDelete: () => {
+              const cnt = sel.size;
+              book.vocab = all.filter((x) => !sel.has(x.id));
               book.updatedAt = Date.now();
-              save(); closeModal(); renderReminderPage(book, filter);
+              save(); renderVocabPage(book, { ...opts, selecting: false, selected: new Set() }); toast(`已删除 ${cnt} 条单词`);
+            },
+            onExit: () => renderVocabPage(book, { ...opts, selecting: false, selected: new Set() }),
+          });
+        }
+
+        sub.querySelectorAll('[data-voc-more]').forEach((b) => b.onclick = (e) => {
+          e.stopPropagation();
+          const item = all.find((x) => x.id === b.dataset.vocMore);
+          if (!item) return;
+          openModal(`
+            <div class="sheet-title"><span>${esc(item.en)}</span><button class="text-btn" id="vm-close">关闭</button></div>
+            <button class="menu-row" id="vm-speak">朗读发音</button>
+            <button class="menu-row" id="vm-edit">编辑英文 / 音标 / 中文</button>
+            <button class="menu-row danger" id="vm-del">删除词条</button>
+          `, (sh) => {
+            sh.querySelector('#vm-close').onclick = closeModal;
+            sh.querySelector('#vm-speak').onclick = () => { closeModal(); speakEnglish(item.en, accent); };
+            sh.querySelector('#vm-edit').onclick = () => {
+              sh.innerHTML = `
+                <div class="handle"></div>
+                <div class="sheet-title">编辑词条</div>
+                <input class="inp" id="ve-en" placeholder="英文单词或句子" value="${esc(item.en)}" />
+                <input class="inp" id="ve-ph" placeholder="音标（可选，如 /ɪnˈevɪtəbli/）" value="${esc(item.phonetic)}" />
+                <input class="inp" id="ve-zh" placeholder="中文释义" value="${esc(item.zh)}" />
+                <button class="btn-primary" id="ve-save">保存</button>
+              `;
+              sh.querySelector('#ve-save').onclick = () => {
+                const en = sh.querySelector('#ve-en').value.trim();
+                if (!en) return toast('请输入英文内容');
+                item.en = en;
+                item.phonetic = sh.querySelector('#ve-ph').value.trim();
+                item.zh = sh.querySelector('#ve-zh').value.trim();
+                book.updatedAt = Date.now();
+                save(); closeModal(); renderVocabPage(book, opts);
+              };
             };
+            sh.querySelector('#vm-del').onclick = () => {
+              book.vocab = book.vocab.filter((x) => x.id !== item.id);
+              book.updatedAt = Date.now();
+              save(); closeModal(); renderVocabPage(book, opts); toast('已删除词条');
+            };
+          });
+        });
+
+        const openAddVocab = () => {
+          let tab = 'single';
+          const renderAdd = () => openModal(`
+            <div class="sheet-title"><span>添加英语词条</span><button class="text-btn" id="va-close">取消</button></div>
+            <div class="pill-row" style="padding:0 0 10px;">
+              <button class="chip ${tab==='single'?'active':''}" data-vt="single">单条添加</button>
+              <button class="chip ${tab==='batch'?'active':''}" data-vt="batch">多行批量导入</button>
+            </div>
+            ${tab === 'single' ? `
+              <input class="inp" id="va-en" placeholder="英文单词或例句（如 substantial）" />
+              <input class="inp" id="va-ph" placeholder="音标（可选，如 /səbˈstænʃl/）" />
+              <input class="inp" id="va-zh" placeholder="中文释义（如 adj. 大量的；实质性的）" />
+              <button class="btn-primary" id="va-save">添加到英语本</button>
+            ` : `
+              <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;">每行一条，支持「英文 | 音标 | 中文」或「英文 /音标/ 中文」：</div>
+              <textarea class="inp" id="va-batch" rows="5" placeholder="substantial | /səbˈstænʃl/ | adj. 大量的；实质性的&#10;inevitably | /ɪnˈevɪtəbli/ | adv. 不可避免地"></textarea>
+              <button class="btn-primary" id="va-save-batch">批量导入</button>
+            `}
+          `, (sh) => {
+            sh.querySelector('#va-close').onclick = closeModal;
+            sh.querySelectorAll('[data-vt]').forEach((b) => b.onclick = () => { tab = b.dataset.vt; renderAdd(); });
+            if (tab === 'single') {
+              const enEl = sh.querySelector('#va-en');
+              setTimeout(() => enEl.focus(), 40);
+              sh.querySelector('#va-save').onclick = () => {
+                const en = enEl.value.trim();
+                if (!en) return toast('请输入英文单词或句子');
+                book.vocab = book.vocab || [];
+                book.vocab.unshift({
+                  id: uid(),
+                  en,
+                  phonetic: sh.querySelector('#va-ph').value.trim(),
+                  zh: sh.querySelector('#va-zh').value.trim(),
+                });
+                book.updatedAt = Date.now();
+                save(); closeModal(); renderVocabPage(book, opts);
+              };
+            } else {
+              sh.querySelector('#va-save-batch').onclick = () => {
+                const parsed = parseVocabBatchLines(sh.querySelector('#va-batch').value);
+                if (!parsed.length) return toast('未识别到有效单词行');
+                book.vocab = book.vocab || [];
+                book.vocab.unshift(...parsed.reverse());
+                book.updatedAt = Date.now();
+                save(); closeModal(); renderVocabPage(book, opts);
+                toast(`已导入 ${parsed.length} 条单词`);
+              };
+            }
+          });
+          renderAdd();
+        };
+
+        if (!selecting) {
+          sub.querySelector('#voc-add').onclick = openAddVocab;
+        }
+        const emptyAdd = sub.querySelector('#voc-empty-add');
+        if (emptyAdd) emptyAdd.onclick = openAddVocab;
+
+        sub.querySelector('#voc-ocr').onclick = () => {
+          openNoteOcrModal({
+            onApply: ({ text }) => {
+              const parsed = parseVocabBatchLines(text);
+              if (!parsed.length) return toast('未识别到有效英文词条');
+              book.vocab = book.vocab || [];
+              book.vocab.unshift(...parsed.reverse());
+              book.updatedAt = Date.now();
+              save(); renderVocabPage(book, opts);
+              toast(`已从图片识别并导入 ${parsed.length} 条`);
+            },
           });
         };
       }
@@ -1913,6 +2868,22 @@
           div.onclick = () => openCourseDetail(c);
           grid.appendChild(div);
         });
+
+        if (state.courses.length === 0) {
+          const emptyCard = document.createElement('div');
+          emptyCard.style.cssText = 'position:absolute;inset:0 0 0 38px;display:flex;align-items:center;justify-content:center;padding:18px;pointer-events:auto;';
+          emptyCard.innerHTML = `
+            <div class="card" style="width:100%;max-width:260px;text-align:center;padding:18px 16px;">
+              <div style="font-size:14.5px;font-weight:600;margin-bottom:5px;">还没有课程</div>
+              <div style="font-size:11.5px;color:var(--muted);line-height:1.5;margin-bottom:14px;">支持拍照/截图识别教务课表，或手动添加课程</div>
+              <button class="btn-primary" id="empty-ocr-btn" style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:8px;">${SVG_SCAN}<span>拍照 / 选图读课表</span></button>
+              <button class="btn-outline" id="empty-add-course-btn">手动添加课程</button>
+            </div>
+          `;
+          grid.appendChild(emptyCard);
+          emptyCard.querySelector('#empty-ocr-btn').onclick = () => openScheduleImportModal('photo');
+          emptyCard.querySelector('#empty-add-course-btn').onclick = () => document.getElementById('add-course-btn').click();
+        }
       }
 
       function openCourseDetail(c) {
@@ -1980,33 +2951,102 @@
       }
 
       /* ================= 渲染待办 ================= */
+      let todoSelectMode = false;
+      const todoSelectedIds = new Set();
+
+      function buildTodosExportSpec(selectedIds = null) {
+        const items = selectedIds ? state.todos.filter((t) => selectedIds.has(t.id)) : state.todos;
+        const rows = items.map((t) => [t.title, t.done ? '已完成' : '未完成', t.due || '-', t.rem || '-']);
+        const lines = items.map((t, i) => `${i + 1}. [${t.done ? '✓' : ' '}] ${t.title}${t.due ? ` (截止: ${t.due})` : ''}`);
+        return {
+          title: '待办清单',
+          subtitle: `共 ${items.length} 项待办`,
+          filenameBase: '待办清单',
+          columns: ['待办事项', '状态', '截止时间', '提醒'],
+          rows,
+          slides: paginateSlideLines('待办清单', lines, 7),
+          plainText: `待办清单（${items.length} 项）\n` + lines.join('\n'),
+        };
+      }
+
+      function buildScheduleExportSpec() {
+        const wk = state.currentWeek;
+        const dayNames = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+        const sorted = [...state.courses].sort((a, b) => (a.weekday - b.weekday) || (a.start - b.start));
+        const rows = sorted.map((c) => [dayNames[c.weekday] || '', `第${c.start}-${c.end}节`, c.name, c.loc || '-', c.teacher || '-', `${c.startW}-${c.endW}周`]);
+        const lines = sorted.map((c) => `${dayNames[c.weekday] || ''} 第${c.start}-${c.end}节 · ${c.name}${c.loc ? ` @${c.loc}` : ''}`);
+        return {
+          title: `第 ${wk} 周课程表`,
+          subtitle: `共 ${sorted.length} 门课程`,
+          filenameBase: `课程表_第${wk}周`,
+          columns: ['星期', '节次', '课程名称', '教室', '老师', '周次'],
+          rows,
+          slides: paginateSlideLines(`第 ${wk} 周课程表`, lines, 7),
+          plainText: `课程表（共 ${sorted.length} 门课）\n` + lines.join('\n'),
+        };
+      }
+
       function renderTodos() {
         const pending = state.todos.filter((t) => !t.done).length;
         document.getElementById('todo-pending-txt').textContent = `${pending} 项未完成`;
+        const selBtn = document.getElementById('todo-select-btn');
+        if (selBtn) selBtn.style.cssText = todoSelectMode ? 'color:var(--accent);background:var(--subtle);border-radius:8px;' : '';
         const listEl = document.getElementById('todo-list');
+        const batchHost = document.getElementById('todo-batch-bar');
         if (state.todos.length === 0) {
           listEl.innerHTML = '<div style="text-align:center;color:var(--muted);padding:48px 16px;font-size:13px;">暂无待办，可在上方输入或直接点「添加」新建</div>';
+          batchHost.classList.add('hidden');
           return;
         }
+        const allIds = state.todos.map((t) => t.id);
         listEl.innerHTML = state.todos.map((t) => `
           <div class="card" style="display:flex;align-items:center;gap:10px;cursor:pointer;" data-trow="${t.id}">
-            <button class="chk-box ${t.done ? 'on' : ''}">${t.done ? SVG_CHECK : ''}</button>
+            ${todoSelectMode
+              ? `<button class="sel-chk ${todoSelectedIds.has(t.id) ? 'on' : ''}">${todoSelectedIds.has(t.id) ? SVG_CHECK : ''}</button>`
+              : `<button class="chk-box ${t.done ? 'on' : ''}">${t.done ? SVG_CHECK : ''}</button>`}
             <div style="flex:1;font-size:14px;${t.done ? 'color:var(--muted);text-decoration:line-through;' : ''}">${esc(t.title)}</div>
             ${t.rem ? `<span class="mini-btn" style="color:var(--accent);">🔔 ${esc(t.rem)}</span>` : ''}
             ${t.due ? `<span class="mini-btn">${esc(t.due)}</span>` : ''}
-            <button class="icon-btn" style="width:26px;height:26px;color:var(--muted);" data-tdel="${t.id}">✕</button>
+            ${todoSelectMode ? '' : `<button class="icon-btn" style="width:26px;height:26px;color:var(--muted);" data-tdel="${t.id}">✕</button>`}
           </div>
         `).join('');
         document.querySelectorAll('[data-trow]').forEach((el) => el.onclick = (e) => {
+          const tid = el.dataset.trow;
+          if (todoSelectMode) {
+            if (todoSelectedIds.has(tid)) todoSelectedIds.delete(tid); else todoSelectedIds.add(tid);
+            renderTodos();
+            return;
+          }
           const delId = e.target.closest('[data-tdel]')?.dataset.tdel;
           if (delId) {
             state.todos = state.todos.filter((x) => x.id !== delId);
           } else {
-            const item = state.todos.find((x) => x.id === el.dataset.trow);
+            const item = state.todos.find((x) => x.id === tid);
             if (item) item.done = !item.done;
           }
           save(); renderTodos();
         });
+        if (todoSelectMode) {
+          batchHost.classList.remove('hidden');
+          batchHost.innerHTML = renderBatchBarHtml(todoSelectedIds, allIds).replace('<div class="batch-bar">', '').replace(/<\/div>\s*$/, '');
+          bindBatchBar(batchHost, {
+            selectedSet: todoSelectedIds,
+            allIds,
+            onRefresh: () => renderTodos(),
+            onCopy: () => copyText(buildTodosExportSpec(todoSelectedIds).plainText, `已选 ${todoSelectedIds.size} 项待办`),
+            onShare: () => openShareExportSheet(buildTodosExportSpec(todoSelectedIds)),
+            onDelete: () => {
+              const cnt = todoSelectedIds.size;
+              state.todos = state.todos.filter((t) => !todoSelectedIds.has(t.id));
+              todoSelectedIds.clear();
+              todoSelectMode = false;
+              save(); renderTodos(); toast(`已删除 ${cnt} 项待办`);
+            },
+            onExit: () => { todoSelectMode = false; todoSelectedIds.clear(); renderTodos(); },
+          });
+        } else {
+          batchHost.classList.add('hidden');
+        }
       }
 
       /* ================= 绑定主界面事件 ================= */
@@ -2014,6 +3054,11 @@
         state.tab = btn.dataset.tab;
         document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b === btn));
         ['shelf', 'schedule', 'todo'].forEach((t) => document.getElementById(`tab-${t}`).classList.toggle('hidden', state.tab !== t));
+        if (state.tab !== 'todo') {
+          todoSelectMode = false;
+          document.getElementById('todo-batch-bar').classList.add('hidden');
+        }
+        if (state.tab === 'shelf') renderShelf();
         if (state.tab === 'schedule') { syncAutoWeek(); renderSchedule(); }
         if (state.tab === 'todo') renderTodos();
       });
@@ -2350,9 +3395,9 @@
         }).filter((c) => c.name && c.name.length >= 2);
       }
 
-      document.getElementById('import-schedule-btn').onclick = () => {
+      function openScheduleImportModal(initialMode = 'text') {
         const sample = '线性代数 | 周一 3-4节 | 教B-102 | 刘老师 | 1-16周\n计算机网络 | 周二 1-2节 | 信息405 | 周老师 | 1-16周(单)\n周日研讨课 | 周日 5-6节 | 综C201 | 1-12周';
-        let mode = 'text';
+        let mode = initialMode;
         let imgPreviewUrl = '';
         let draftText = '';
 
@@ -2369,7 +3414,15 @@
             await worker.terminate();
             const recognized = parseScheduleFromOcrWords(ret.data.words, img.width, img.height);
             if (!recognized.length) {
-              statusEl.textContent = '未识别到标准课表格子，请换一张清晰课表截图，或使用文本/.ics导入';
+              const raw = (ret.data.text || '').trim();
+              if (raw) {
+                draftText = raw;
+                mode = 'text';
+                renderImportModal();
+                toast('已提取文字到文本框，请补充节次格式后导入');
+                return;
+              }
+              statusEl.textContent = '未识别到清晰课程文字，请正对课表拍照或换张清晰截图';
               btnEl.disabled = false;
               return;
             }
@@ -2395,7 +3448,7 @@
             </div>
             <div class="pill-row" style="padding:0 0 12px;">
               <button class="chip ${mode==='text'?'active':''}" data-im="text">文本 / .ics 导入</button>
-              <button class="chip ${mode==='photo'?'active':''}" data-im="photo">📷 拍照 / 截图识别</button>
+              <button class="chip ${mode==='photo'?'active':''}" data-im="photo">拍照 / 截图识别</button>
             </div>
             ${mode === 'text' ? `
               <textarea class="inp" id="imp-txt" rows="5" placeholder="每行一门课，支持空格或 | 分隔，例如：&#10;高等数学 | 周一 1-2节 | 教A-203 | 1-16周&#10;大学英语 周二 3-4节 博学105">${esc(draftText)}</textarea>
@@ -2488,7 +3541,10 @@
           });
         };
         renderImportModal();
-      };
+      }
+      document.getElementById('schedule-share-btn').onclick = () => openShareExportSheet(buildScheduleExportSpec());
+      document.getElementById('import-schedule-btn').onclick = () => openScheduleImportModal('text');
+      document.getElementById('scan-schedule-btn').onclick = () => openScheduleImportModal('photo');
 
       document.getElementById('add-course-btn').onclick = () => {
         openModal(`
@@ -2607,6 +3663,12 @@
       document.getElementById('add-todo-btn').onclick = handleQuickAddTodo;
       document.getElementById('todo-title-inp').onkeydown = (e) => { if (e.key === 'Enter') handleQuickAddTodo(); };
       document.getElementById('todo-due-inp').onkeydown = (e) => { if (e.key === 'Enter') handleQuickAddTodo(); };
+      document.getElementById('todo-share-btn').onclick = () => openShareExportSheet(buildTodosExportSpec());
+      document.getElementById('todo-select-btn').onclick = () => {
+        todoSelectMode = !todoSelectMode;
+        if (!todoSelectMode) todoSelectedIds.clear();
+        renderTodos();
+      };
       document.getElementById('todo-settings-btn').onclick = openAppSettingsPage;
 
       /* ================= 通用软件设置页 ================= */
@@ -2729,7 +3791,8 @@
               <button class="menu-row" id="as-export">导出全部数据备份（.json）</button>
               <button class="menu-row" id="as-import">从备份恢复数据（.json）</button>
               <input type="file" id="as-import-file" accept=".json,application/json" class="hidden" />
-              <button class="menu-row danger" id="as-reset">恢复默认示例数据</button>
+              <button class="menu-row" id="as-reset">载入默认示例数据</button>
+              <button class="menu-row danger" id="as-clear-all">清空全部本地数据（空白初始状态）</button>
             </div>
 
             <div style="font-size:12px;color:var(--muted);margin:4px 4px 6px;">关于软件</div>
@@ -2738,7 +3801,7 @@
                 <div style="font-size:14px;font-weight:600;">书架笔记</div>
                 <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">所有数据仅保存于本地浏览器</div>
               </div>
-              <span style="font-size:12.5px;color:var(--muted);">v1.0.0</span>
+              <span style="font-size:12.5px;color:var(--muted);">v1.0.1</span>
             </div>
           </div>
         `;
@@ -2853,8 +3916,13 @@
           reader.readAsText(file);
         };
         sub.querySelector('#as-reset').onclick = () => {
-          if (!confirm('确定恢复为初始示例数据吗？当前本地记录将被覆盖。')) return;
-          seedData(); save(); openAppSettingsPage(); toast('已恢复示例数据');
+          if (!confirm('确定载入示例数据吗？当前本地记录将被覆盖。')) return;
+          seedData(); syncAutoWeek(); save(); openAppSettingsPage(); toast('已载入示例数据');
+        };
+        sub.querySelector('#as-clear-all').onclick = () => {
+          if (!confirm('确定清空全部本子、课程与待办吗？此操作不可撤销。')) return;
+          state.notebooks = []; state.courses = []; state.todos = [];
+          save(); openAppSettingsPage(); toast('已清空全部本地数据');
         };
       }
 
