@@ -12,41 +12,63 @@ class NoteOcrResult {
   final String imagePath;
 }
 
+class NoteOcrOutcome {
+  const NoteOcrOutcome({
+    this.result,
+    this.errorMessage,
+    this.cancelled = false,
+  });
+
+  final NoteOcrResult? result;
+  final String? errorMessage;
+  final bool cancelled;
+}
+
 /// 学习笔记本免密钥离线识图服务（端侧 ML Kit 中文/英文 OCR）
 class NoteOcrService {
-  static Future<NoteOcrResult?> pickAndRecognize({
+  static Future<NoteOcrOutcome> pickAndRecognize({
     ImageSource source = ImageSource.camera,
   }) async {
-    final picker = ImagePicker();
-    final file = await picker.pickImage(
-      source: source,
-      imageQuality: 85,
-      maxWidth: 1600,
-    );
-    if (file == null) return null;
-
-    final recognizer = TextRecognizer(script: TextRecognitionScript.chinese);
     try {
-      final inputImage = InputImage.fromFilePath(file.path);
-      final recognized = await recognizer.processImage(inputImage);
-
-      final paragraphs = <String>[];
-      for (final block in recognized.blocks) {
-        final lines = block.lines
-            .map((l) => _cleanCjkSpacing(l.text))
-            .where((t) => t.isNotEmpty)
-            .toList();
-        if (lines.isNotEmpty) {
-          paragraphs.add(lines.join('\n'));
-        }
-      }
-
-      return NoteOcrResult(
-        text: paragraphs.join('\n\n').trim(),
-        imagePath: file.path,
+      final picker = ImagePicker();
+      final file = await picker.pickImage(
+        source: source,
+        imageQuality: 88,
+        maxWidth: 1600,
       );
-    } finally {
-      await recognizer.close();
+      if (file == null) return const NoteOcrOutcome(cancelled: true);
+
+      final recognizer = TextRecognizer(script: TextRecognitionScript.chinese);
+      try {
+        final inputImage = InputImage.fromFilePath(file.path);
+        final recognized = await recognizer.processImage(inputImage);
+
+        final paragraphs = <String>[];
+        for (final block in recognized.blocks) {
+          final lines = block.lines
+              .map((l) => _cleanCjkSpacing(l.text))
+              .where((t) => t.isNotEmpty)
+              .toList();
+          if (lines.isNotEmpty) {
+            paragraphs.add(lines.join('\n'));
+          }
+        }
+
+        final combined = paragraphs.isNotEmpty
+            ? paragraphs.join('\n\n').trim()
+            : _cleanCjkSpacing(recognized.text);
+
+        return NoteOcrOutcome(
+          result: NoteOcrResult(
+            text: combined,
+            imagePath: file.path,
+          ),
+        );
+      } finally {
+        await recognizer.close();
+      }
+    } catch (e) {
+      return NoteOcrOutcome(errorMessage: '拍照或识图失败：$e');
     }
   }
 

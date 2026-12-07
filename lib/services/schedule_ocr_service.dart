@@ -20,79 +20,110 @@ class OcrTextLine {
   double get cy => box.center.dy;
 }
 
+/// 离线课表识图返回结果（含结构化课程列表、原始文字兜底与错误提示）
+class ScheduleOcrOutcome {
+  const ScheduleOcrOutcome({
+    this.courses = const [],
+    this.rawText = '',
+    this.errorMessage,
+    this.cancelled = false,
+  });
+
+  final List<CourseItem> courses;
+  final String rawText;
+  final String? errorMessage;
+  final bool cancelled;
+}
+
 /// 手机端免密钥离线课表识图服务（基于端侧 ML Kit 中文 OCR + 二维网格坐标解析）
 class ScheduleOcrService {
-  static Future<List<CourseItem>?> pickAndRecognize({
+  static Future<ScheduleOcrOutcome> pickAndRecognize({
     required String Function() nextId,
     ImageSource source = ImageSource.gallery,
   }) async {
-    final picker = ImagePicker();
-    final file = await picker.pickImage(source: source);
-    if (file == null) return null;
-
-    final recognizer = TextRecognizer(script: TextRecognitionScript.chinese);
     try {
-      final inputImage = InputImage.fromFilePath(file.path);
-      final recognized = await recognizer.processImage(inputImage);
+      final picker = ImagePicker();
+      final file = await picker.pickImage(
+        source: source,
+        imageQuality: 90,
+        maxWidth: 1800,
+      );
+      if (file == null) return const ScheduleOcrOutcome(cancelled: true);
 
-      final lines = <OcrTextLine>[];
-      double maxX = 1;
-      double maxY = 1;
+      final recognizer = TextRecognizer(script: TextRecognitionScript.chinese);
+      try {
+        final inputImage = InputImage.fromFilePath(file.path);
+        final recognized = await recognizer.processImage(inputImage);
 
-      for (final block in recognized.blocks) {
-        for (final line in block.lines) {
-          // 按水平间距拆分同一行内跨列的元素，避免相邻星期列被合并
-          final elements = line.elements;
-          if (elements.isEmpty) {
-            final box = line.boundingBox;
-            maxX = max(maxX, box.right);
-            maxY = max(maxY, box.bottom);
-            if (line.text.trim().isNotEmpty) {
-              lines.add(OcrTextLine(text: line.text.trim(), box: box));
-            }
-            continue;
-          }
-          final sorted = [...elements]
-            ..sort((a, b) => a.boundingBox.left.compareTo(b.boundingBox.left));
-          var curText = sorted.first.text;
-          var curBox = sorted.first.boundingBox;
-          maxX = max(maxX, curBox.right);
-          maxY = max(maxY, curBox.bottom);
-          for (var i = 1; i < sorted.length; i++) {
-            final el = sorted[i];
-            final b = el.boundingBox;
-            maxX = max(maxX, b.right);
-            maxY = max(maxY, b.bottom);
-            if (b.left - curBox.right > 36) {
-              if (curText.trim().isNotEmpty) {
-                lines.add(OcrTextLine(text: curText.trim(), box: curBox));
+        final lines = <OcrTextLine>[];
+        double maxX = 1;
+        double maxY = 1;
+
+        for (final block in recognized.blocks) {
+          for (final line in block.lines) {
+            final elements = line.elements;
+            if (elements.isEmpty) {
+              final box = line.boundingBox;
+              maxX = max(maxX, box.right);
+              maxY = max(maxY, box.bottom);
+              if (line.text.trim().isNotEmpty) {
+                lines.add(OcrTextLine(text: line.text.trim(), box: box));
               }
-              curText = el.text;
-              curBox = b;
-            } else {
-              curText = '$curText${el.text}';
-              curBox = Rect.fromLTRB(
-                min(curBox.left, b.left),
-                min(curBox.top, b.top),
-                max(curBox.right, b.right),
-                max(curBox.bottom, b.bottom),
-              );
+              continue;
             }
-          }
-          if (curText.trim().isNotEmpty) {
-            lines.add(OcrTextLine(text: curText.trim(), box: curBox));
+            final sorted = [...elements]
+              ..sort((a, b) => a.boundingBox.left.compareTo(b.boundingBox.left));
+            var curText = sorted.first.text;
+            var curBox = sorted.first.boundingBox;
+            maxX = max(maxX, curBox.right);
+            maxY = max(maxY, curBox.bottom);
+            for (var i = 1; i < sorted.length; i++) {
+              final el = sorted[i];
+              final b = el.boundingBox;
+              maxX = max(maxX, b.right);
+              maxY = max(maxY, b.bottom);
+              if (b.left - curBox.right > 36) {
+                if (curText.trim().isNotEmpty) {
+                  lines.add(OcrTextLine(text: curText.trim(), box: curBox));
+                }
+                curText = el.text;
+                curBox = b;
+              } else {
+                curText = '$curText${el.text}';
+                curBox = Rect.fromLTRB(
+                  min(curBox.left, b.left),
+                  min(curBox.top, b.top),
+                  max(curBox.right, b.right),
+                  max(curBox.bottom, b.bottom),
+                );
+              }
+            }
+            if (curText.trim().isNotEmpty) {
+              lines.add(OcrTextLine(text: curText.trim(), box: curBox));
+            }
           }
         }
-      }
 
-      return ScheduleGridOcrParser.parse(
-        lines: lines,
-        imageWidth: maxX,
-        imageHeight: maxY,
-        nextId: nextId,
-      );
-    } finally {
-      await recognizer.close();
+        var courses = ScheduleGridOcrParser.parse(
+          lines: lines,
+          imageWidth: maxX,
+          imageHeight: maxY,
+          nextId: nextId,
+        );
+        final rawText = recognized.text.trim();
+        if (courses.isEmpty && rawText.isNotEmpty) {
+          courses = ScheduleParser.parse(rawText, nextId);
+        }
+
+        return ScheduleOcrOutcome(
+          courses: courses,
+          rawText: rawText,
+        );
+      } finally {
+        await recognizer.close();
+      }
+    } catch (e) {
+      return ScheduleOcrOutcome(errorMessage: '拍照或识图失败：$e');
     }
   }
 }
@@ -108,19 +139,19 @@ class ScheduleGridOcrParser {
     if (lines.isEmpty || imageWidth <= 0 || imageHeight <= 0) return const [];
 
     final dayMatchers = <(int, RegExp)>[
-      (1, RegExp(r'周一|星期一|^一$')),
-      (2, RegExp(r'周二|星期二|^二$')),
-      (3, RegExp(r'周三|星期三|^三$')),
-      (4, RegExp(r'周四|星期四|^四$')),
-      (5, RegExp(r'周五|星期五|^五$')),
-      (6, RegExp(r'周六|星期六|^六$')),
-      (7, RegExp(r'周日|周天|星期日|^日$')),
+      (1, RegExp(r'周一|星期一|礼拜一|Mon|^一$')),
+      (2, RegExp(r'周二|星期二|礼拜二|Tue|^二$')),
+      (3, RegExp(r'周三|星期三|礼拜三|Wed|^三$')),
+      (4, RegExp(r'周四|星期四|礼拜四|Thu|^四$')),
+      (5, RegExp(r'周五|星期五|礼拜五|Fri|^五$')),
+      (6, RegExp(r'周六|星期六|礼拜六|Sat|^六$')),
+      (7, RegExp(r'周日|周天|星期日|星期天|Sun|^日$')),
     ];
 
     final colCenters = <int, double>{};
     double headerBottom = imageHeight * 0.12;
 
-    for (final l in lines.where((e) => e.cy < imageHeight * 0.25)) {
+    for (final l in lines.where((e) => e.cy < imageHeight * 0.40)) {
       for (final (wd, re) in dayMatchers) {
         if (re.hasMatch(l.text) && !colCenters.containsKey(wd)) {
           colCenters[wd] = l.cx;

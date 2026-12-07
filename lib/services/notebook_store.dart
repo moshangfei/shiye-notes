@@ -110,12 +110,19 @@ class NotebookStore extends ChangeNotifier {
             r.title.toLowerCase().contains(q) ||
             r.note.toLowerCase().contains(q),
       );
+      final matchVocab = book.vocabEntries.any(
+        (v) =>
+            v.word.toLowerCase().contains(q) ||
+            v.phonetic.toLowerCase().contains(q) ||
+            v.meaning.toLowerCase().contains(q),
+      );
       return matchBook ||
           matchNotes ||
           matchSecrets ||
           matchAccounts ||
           matchLedger ||
-          matchReminders;
+          matchReminders ||
+          matchVocab;
     }).toList();
 
     filtered.sort((a, b) {
@@ -145,7 +152,7 @@ class NotebookStore extends ChangeNotifier {
     return null;
   }
 
-  Future<void> init({bool seedIfEmpty = true}) async {
+  Future<void> init({bool seedIfEmpty = false}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       _isDarkMode = prefs.getBool(_themeKey) ?? false;
@@ -431,12 +438,20 @@ class NotebookStore extends ChangeNotifier {
     required String bookId,
     required String noteId,
   }) async {
+    await deleteNotesBatch(bookId: bookId, noteIds: {noteId});
+  }
+
+  Future<void> deleteNotesBatch({
+    required String bookId,
+    required Set<String> noteIds,
+  }) async {
+    if (noteIds.isEmpty) return;
     final bookIndex = _notebooks.indexWhere((b) => b.id == bookId);
     if (bookIndex == -1) return;
     final book = _notebooks[bookIndex];
     _notebooks[bookIndex] = book.copyWith(
       updatedAt: DateTime.now().millisecondsSinceEpoch,
-      notes: book.notes.where((n) => n.id != noteId).toList(),
+      notes: book.notes.where((n) => !noteIds.contains(n.id)).toList(),
     );
     notifyListeners();
     await _persistNotebooks();
@@ -533,12 +548,21 @@ class NotebookStore extends ChangeNotifier {
     required String bookId,
     required String entryId,
   }) async {
+    await deleteSecretsBatch(bookId: bookId, entryIds: {entryId});
+  }
+
+  Future<void> deleteSecretsBatch({
+    required String bookId,
+    required Set<String> entryIds,
+  }) async {
+    if (entryIds.isEmpty) return;
     final bookIndex = _notebooks.indexWhere((b) => b.id == bookId);
     if (bookIndex == -1) return;
     final book = _notebooks[bookIndex];
     _notebooks[bookIndex] = book.copyWith(
       updatedAt: DateTime.now().millisecondsSinceEpoch,
-      secretEntries: book.secretEntries.where((e) => e.id != entryId).toList(),
+      secretEntries:
+          book.secretEntries.where((e) => !entryIds.contains(e.id)).toList(),
     );
     notifyListeners();
     await _persistNotebooks();
@@ -578,12 +602,21 @@ class NotebookStore extends ChangeNotifier {
     required String bookId,
     required String entryId,
   }) async {
+    await deleteLedgerBatch(bookId: bookId, entryIds: {entryId});
+  }
+
+  Future<void> deleteLedgerBatch({
+    required String bookId,
+    required Set<String> entryIds,
+  }) async {
+    if (entryIds.isEmpty) return;
     final bookIndex = _notebooks.indexWhere((b) => b.id == bookId);
     if (bookIndex == -1) return;
     final book = _notebooks[bookIndex];
     _notebooks[bookIndex] = book.copyWith(
       updatedAt: DateTime.now().millisecondsSinceEpoch,
-      ledgerEntries: book.ledgerEntries.where((e) => e.id != entryId).toList(),
+      ledgerEntries:
+          book.ledgerEntries.where((e) => !entryIds.contains(e.id)).toList(),
     );
     notifyListeners();
     await _persistNotebooks();
@@ -706,12 +739,23 @@ class NotebookStore extends ChangeNotifier {
     await _persistNotebooks();
   }
 
-  /// 删除单行账号记录（若该分类下已无账号，一并移除空分类）
   Future<void> deleteAccountCredential({
     required String bookId,
     required String groupId,
     required String credentialId,
   }) async {
+    await deleteAccountCredentialsBatch(
+      bookId: bookId,
+      credentialIds: {credentialId},
+    );
+  }
+
+  /// 批量删除勾选的账号行（若某软件分组被删空，一并清理空分组）
+  Future<void> deleteAccountCredentialsBatch({
+    required String bookId,
+    required Set<String> credentialIds,
+  }) async {
+    if (credentialIds.isEmpty) return;
     final bookIndex = _notebooks.indexWhere((b) => b.id == bookId);
     if (bookIndex == -1) return;
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -719,13 +763,14 @@ class NotebookStore extends ChangeNotifier {
 
     final updatedGroups = <AccountGroup>[];
     for (final g in book.accountGroups) {
-      if (g.id != groupId) {
-        updatedGroups.add(g);
-        continue;
-      }
-      final left = g.credentials.where((c) => c.id != credentialId).toList();
+      final left = g.credentials
+          .where((c) => !credentialIds.contains(c.id))
+          .toList();
       if (left.isNotEmpty) {
-        updatedGroups.add(g.copyWith(updatedAt: now, credentials: left));
+        final modified = left.length != g.credentials.length;
+        updatedGroups.add(
+          modified ? g.copyWith(updatedAt: now, credentials: left) : g,
+        );
       }
     }
 
@@ -838,13 +883,118 @@ class NotebookStore extends ChangeNotifier {
     required String bookId,
     required String entryId,
   }) async {
+    await deleteRemindersBatch(bookId: bookId, entryIds: {entryId});
+  }
+
+  Future<void> deleteRemindersBatch({
+    required String bookId,
+    required Set<String> entryIds,
+  }) async {
+    if (entryIds.isEmpty) return;
     final bookIndex = _notebooks.indexWhere((b) => b.id == bookId);
     if (bookIndex == -1) return;
     final book = _notebooks[bookIndex];
     _notebooks[bookIndex] = book.copyWith(
       updatedAt: DateTime.now().millisecondsSinceEpoch,
       reminderEntries:
-          book.reminderEntries.where((e) => e.id != entryId).toList(),
+          book.reminderEntries.where((e) => !entryIds.contains(e.id)).toList(),
+    );
+    notifyListeners();
+    await _persistNotebooks();
+  }
+
+  // ================= 英语本操作 =================
+  Future<void> addVocabEntry({
+    required String bookId,
+    required String word,
+    String phonetic = '',
+    String meaning = '',
+  }) async {
+    final bookIndex = _notebooks.indexWhere((b) => b.id == bookId);
+    if (bookIndex == -1 || word.trim().isEmpty) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final entry = VocabEntry(
+      id: nextId(),
+      word: word.trim(),
+      phonetic: phonetic.trim(),
+      meaning: meaning.trim(),
+      createdAt: now,
+    );
+    final book = _notebooks[bookIndex];
+    _notebooks[bookIndex] = book.copyWith(
+      updatedAt: now,
+      vocabEntries: [entry, ...book.vocabEntries],
+    );
+    notifyListeners();
+    await _persistNotebooks();
+  }
+
+  Future<int> importVocabBatch({
+    required String bookId,
+    required List<VocabEntry> entries,
+  }) async {
+    final bookIndex = _notebooks.indexWhere((b) => b.id == bookId);
+    if (bookIndex == -1 || entries.isEmpty) return 0;
+    final valid = entries.where((e) => e.word.trim().isNotEmpty).toList();
+    if (valid.isEmpty) return 0;
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final book = _notebooks[bookIndex];
+    _notebooks[bookIndex] = book.copyWith(
+      updatedAt: now,
+      vocabEntries: [...valid, ...book.vocabEntries],
+    );
+    notifyListeners();
+    await _persistNotebooks();
+    return valid.length;
+  }
+
+  Future<void> updateVocabEntry({
+    required String bookId,
+    required String entryId,
+    required String word,
+    String phonetic = '',
+    String meaning = '',
+  }) async {
+    final bookIndex = _notebooks.indexWhere((b) => b.id == bookId);
+    if (bookIndex == -1 || word.trim().isEmpty) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final book = _notebooks[bookIndex];
+    final updated = book.vocabEntries.map((v) {
+      if (v.id != entryId) return v;
+      return v.copyWith(
+        word: word.trim(),
+        phonetic: phonetic.trim(),
+        meaning: meaning.trim(),
+      );
+    }).toList();
+    _notebooks[bookIndex] = book.copyWith(
+      updatedAt: now,
+      vocabEntries: updated,
+    );
+    notifyListeners();
+    await _persistNotebooks();
+  }
+
+  Future<void> deleteVocabEntry({
+    required String bookId,
+    required String entryId,
+  }) async {
+    await deleteVocabBatch(bookId: bookId, entryIds: {entryId});
+  }
+
+  Future<void> deleteVocabBatch({
+    required String bookId,
+    required Set<String> entryIds,
+  }) async {
+    if (entryIds.isEmpty) return;
+    final bookIndex = _notebooks.indexWhere((b) => b.id == bookId);
+    if (bookIndex == -1) return;
+    final book = _notebooks[bookIndex];
+    _notebooks[bookIndex] = book.copyWith(
+      updatedAt: DateTime.now().millisecondsSinceEpoch,
+      vocabEntries:
+          book.vocabEntries.where((v) => !entryIds.contains(v.id)).toList(),
     );
     notifyListeners();
     await _persistNotebooks();
@@ -1138,7 +1288,12 @@ class NotebookStore extends ChangeNotifier {
   }
 
   Future<void> deleteTodo(String id) async {
-    _todos.removeWhere((t) => t.id == id);
+    await deleteTodosBatch({id});
+  }
+
+  Future<void> deleteTodosBatch(Set<String> ids) async {
+    if (ids.isEmpty) return;
+    _todos.removeWhere((t) => ids.contains(t.id));
     notifyListeners();
     await _persistTodos();
   }
@@ -1147,6 +1302,30 @@ class NotebookStore extends ChangeNotifier {
     _todos.removeWhere((t) => t.done);
     notifyListeners();
     await _persistTodos();
+  }
+
+  /// 清空全部本地数据（恢复为全新空白状态）
+  Future<void> clearAllLocalData() async {
+    _notebooks.clear();
+    _courses.clear();
+    _todos.clear();
+    notifyListeners();
+    await _persistAll();
+  }
+
+  /// 载入示例体验数据（供体验功能使用）
+  Future<void> loadSampleDemoData() async {
+    _notebooks
+      ..clear()
+      ..addAll(_defaultNotebooks());
+    _courses
+      ..clear()
+      ..addAll(_defaultCourses());
+    _todos
+      ..clear()
+      ..addAll(_defaultTodos());
+    notifyListeners();
+    await _persistAll();
   }
 
   /// 导出全部本地数据为 JSON 字符串备份
@@ -1422,21 +1601,35 @@ class NotebookStore extends ChangeNotifier {
       ),
       Notebook(
         id: 'book_english',
-        type: NotebookType.note,
+        type: NotebookType.vocab,
         title: '英语四六级',
-        tag: '学习',
-        desc: '高频词根与作文模板',
+        tag: '英语',
+        desc: '英文 · 音标 · 中文释义，点击朗读',
         coverTheme: BookCoverTheme.teal,
         pinned: false,
         createdAt: now - 86400000 * 6,
         updatedAt: now - 3600000 * 5,
-        notes: [
-          NoteItem(
-            id: 'note_en_1',
-            title: '本周背诵词汇',
-            content: '- substantial 大量的；实质性的\n- inevitably 不可避免地',
+        vocabEntries: [
+          VocabEntry(
+            id: 'voc_1',
+            word: 'substantial',
+            phonetic: '/səbˈstænʃl/',
+            meaning: 'adj. 大量的；实质性的',
             createdAt: now - 86400000 * 3,
-            updatedAt: now - 3600000 * 5,
+          ),
+          VocabEntry(
+            id: 'voc_2',
+            word: 'inevitably',
+            phonetic: '/ɪnˈevɪtəbli/',
+            meaning: 'adv. 不可避免地；必然地',
+            createdAt: now - 86400000 * 2,
+          ),
+          VocabEntry(
+            id: 'voc_3',
+            word: 'Practice makes perfect.',
+            phonetic: '/ˈpræktɪs meɪks ˈpɜːrfɪkt/',
+            meaning: '熟能生巧。',
+            createdAt: now - 3600000 * 5,
           ),
         ],
       ),
