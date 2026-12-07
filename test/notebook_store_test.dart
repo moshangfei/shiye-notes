@@ -20,7 +20,8 @@ void main() {
   test('Fresh install starts completely empty without demo records', () async {
     final store = NotebookStore();
     await store.init();
-    expect(store.notebooks, isEmpty);
+    expect(store.totalCount, 0);
+    expect(store.visibleNotebooks, isEmpty);
     expect(store.courses, isEmpty);
     expect(store.todos, isEmpty);
   });
