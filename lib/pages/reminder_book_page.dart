@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/notebook.dart';
 import '../services/notebook_store.dart';
+import '../services/office_export_service.dart';
+import '../widgets/batch_selection_bar.dart';
 import '../widgets/notebook_form_sheet.dart';
+import '../widgets/share_export_sheet.dart';
 
 enum _ReminderFilter { all, pending, done }
 
@@ -23,6 +27,8 @@ class ReminderBookPage extends StatefulWidget {
 
 class _ReminderBookPageState extends State<ReminderBookPage> {
   _ReminderFilter _filter = _ReminderFilter.all;
+  bool _selecting = false;
+  final Set<String> _selectedIds = {};
 
   Future<void> _openReminderForm({ReminderEntry? initial}) async {
     final titleCtrl = TextEditingController(text: initial?.title ?? '');
@@ -306,17 +312,96 @@ class _ReminderBookPageState extends State<ReminderBookPage> {
             ),
             actions: [
               IconButton(
+                tooltip: '分享导出 (Word/Excel/PPT)',
+                icon: const Icon(Icons.ios_share_outlined, size: 20),
+                onPressed: () => showShareExportSheet(
+                  context,
+                  OfficeExportService.fromNotebook(book),
+                ),
+              ),
+              IconButton(
+                tooltip: _selecting ? '退出多选' : '批量勾选管理',
+                icon: Icon(
+                  Icons.checklist_rounded,
+                  color: _selecting ? Theme.of(context).colorScheme.primary : null,
+                ),
+                onPressed: () => setState(() {
+                  _selecting = !_selecting;
+                  _selectedIds.clear();
+                }),
+              ),
+              IconButton(
                 tooltip: '编辑提醒本',
                 icon: const Icon(Icons.tune_rounded),
                 onPressed: () => _editBookMeta(book),
               ),
             ],
           ),
-          floatingActionButton: FloatingActionButton(
-            tooltip: '添加提醒',
-            onPressed: () => _openReminderForm(),
-            child: const Icon(Icons.add_rounded, size: 26),
-          ),
+          floatingActionButton: _selecting
+              ? null
+              : FloatingActionButton(
+                  tooltip: '添加提醒',
+                  onPressed: () => _openReminderForm(),
+                  child: const Icon(Icons.add_rounded, size: 26),
+                ),
+          bottomNavigationBar: _selecting
+              ? BatchSelectionBar(
+                  selectedCount: _selectedIds.length,
+                  totalCount: entries.length,
+                  onToggleAll: () {
+                    setState(() {
+                      if (_selectedIds.length >= entries.length) {
+                        _selectedIds.clear();
+                      } else {
+                        _selectedIds
+                          ..clear()
+                          ..addAll(entries.map((e) => e.id));
+                      }
+                    });
+                  },
+                  onCopy: () async {
+                    final spec = OfficeExportService.fromNotebook(
+                      book,
+                      selectedIds: Set<String>.from(_selectedIds),
+                    );
+                    await Clipboard.setData(ClipboardData(text: spec.plainText));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('已复制 ${_selectedIds.length} 项提醒')),
+                      );
+                    }
+                  },
+                  onShare: () => showShareExportSheet(
+                    context,
+                    OfficeExportService.fromNotebook(
+                      book,
+                      selectedIds: Set<String>.from(_selectedIds),
+                    ),
+                  ),
+                  onDelete: () async {
+                    final ok = await confirmBatchDeleteDialog(
+                      context,
+                      count: _selectedIds.length,
+                      unit: '项提醒',
+                    );
+                    if (!ok) return;
+                    await widget.store.deleteRemindersBatch(
+                      bookId: book.id,
+                      entryIds: Set<String>.from(_selectedIds),
+                    );
+                    if (mounted) {
+                      setState(() {
+                        _selectedIds.clear();
+                        _selecting = false;
+                      });
+                    }
+                  },
+                  onDone: () => setState(() {
+                    _selecting = false;
+                    _selectedIds.clear();
+                  }),
+                )
+              : null,
           body: Column(
             children: [
               Padding(
@@ -360,7 +445,26 @@ class _ReminderBookPageState extends State<ReminderBookPage> {
                           final entry = entries[index];
                           final isDone = entry.isDoneForCurrentPeriod();
 
-                          return Container(
+                          return InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: _selecting
+                                ? () => setState(() {
+                                      if (_selectedIds.contains(entry.id)) {
+                                        _selectedIds.remove(entry.id);
+                                      } else {
+                                        _selectedIds.add(entry.id);
+                                      }
+                                    })
+                                : null,
+                            onLongPress: _selecting
+                                ? null
+                                : () => setState(() {
+                                      _selecting = true;
+                                      _selectedIds
+                                        ..clear()
+                                        ..add(entry.id);
+                                    }),
+                            child: Container(
                             padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
                             decoration: BoxDecoration(
                               color: surface,
@@ -369,6 +473,18 @@ class _ReminderBookPageState extends State<ReminderBookPage> {
                             ),
                             child: Row(
                               children: [
+                                if (_selecting)
+                                  Checkbox(
+                                    value: _selectedIds.contains(entry.id),
+                                    visualDensity: VisualDensity.compact,
+                                    onChanged: (_) => setState(() {
+                                      if (_selectedIds.contains(entry.id)) {
+                                        _selectedIds.remove(entry.id);
+                                      } else {
+                                        _selectedIds.add(entry.id);
+                                      }
+                                    }),
+                                  ),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
@@ -448,6 +564,7 @@ class _ReminderBookPageState extends State<ReminderBookPage> {
                                 ),
                               ],
                             ),
+                          ),
                           );
                         },
                       ),

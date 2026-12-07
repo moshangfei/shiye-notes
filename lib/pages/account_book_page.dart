@@ -3,7 +3,10 @@ import 'package:flutter/services.dart';
 
 import '../models/notebook.dart';
 import '../services/notebook_store.dart';
+import '../services/office_export_service.dart';
+import '../widgets/batch_selection_bar.dart';
 import '../widgets/notebook_form_sheet.dart';
+import '../widgets/share_export_sheet.dart';
 
 /// 账号本详情页：
 /// 第一行：软件名称 / 网址（+ 加账号按钮，支持同一软件下多开多行账号密码）
@@ -24,6 +27,8 @@ class AccountBookPage extends StatefulWidget {
 
 class _AccountBookPageState extends State<AccountBookPage> {
   bool _searching = false;
+  bool _selecting = false;
+  final Set<String> _selectedCredIds = {};
   String _query = '';
   final TextEditingController _searchCtrl = TextEditingController();
 
@@ -448,6 +453,25 @@ class _AccountBookPageState extends State<AccountBookPage> {
             ),
             actions: [
               IconButton(
+                tooltip: '分享导出 (Word/Excel/PPT)',
+                icon: const Icon(Icons.ios_share_outlined, size: 20),
+                onPressed: () => showShareExportSheet(
+                  context,
+                  OfficeExportService.fromNotebook(book),
+                ),
+              ),
+              IconButton(
+                tooltip: _selecting ? '退出多选' : '批量勾选管理',
+                icon: Icon(
+                  Icons.checklist_rounded,
+                  color: _selecting ? Theme.of(context).colorScheme.primary : null,
+                ),
+                onPressed: () => setState(() {
+                  _selecting = !_selecting;
+                  _selectedCredIds.clear();
+                }),
+              ),
+              IconButton(
                 tooltip: '搜索软件或网址',
                 icon: Icon(
                   _searching ? Icons.close_rounded : Icons.search_rounded,
@@ -469,11 +493,79 @@ class _AccountBookPageState extends State<AccountBookPage> {
               ),
             ],
           ),
-          floatingActionButton: FloatingActionButton(
-            tooltip: '添加软件账号',
-            onPressed: _openAddGroupSheet,
-            child: const Icon(Icons.add_rounded, size: 26),
-          ),
+          floatingActionButton: _selecting
+              ? null
+              : FloatingActionButton(
+                  tooltip: '添加软件账号',
+                  onPressed: _openAddGroupSheet,
+                  child: const Icon(Icons.add_rounded, size: 26),
+                ),
+          bottomNavigationBar: _selecting
+              ? BatchSelectionBar(
+                  selectedCount: _selectedCredIds.length,
+                  totalCount: groups.fold<int>(
+                    0,
+                    (sum, g) => sum + g.credentials.length,
+                  ),
+                  onToggleAll: () {
+                    final allIds = groups
+                        .expand((g) => g.credentials.map((c) => c.id))
+                        .toList();
+                    setState(() {
+                      if (_selectedCredIds.length >= allIds.length) {
+                        _selectedCredIds.clear();
+                      } else {
+                        _selectedCredIds
+                          ..clear()
+                          ..addAll(allIds);
+                      }
+                    });
+                  },
+                  onCopy: () async {
+                    final spec = OfficeExportService.fromNotebook(
+                      book,
+                      selectedIds: Set<String>.from(_selectedCredIds),
+                    );
+                    await Clipboard.setData(ClipboardData(text: spec.plainText));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('已复制 ${_selectedCredIds.length} 条账号'),
+                        ),
+                      );
+                    }
+                  },
+                  onShare: () => showShareExportSheet(
+                    context,
+                    OfficeExportService.fromNotebook(
+                      book,
+                      selectedIds: Set<String>.from(_selectedCredIds),
+                    ),
+                  ),
+                  onDelete: () async {
+                    final ok = await confirmBatchDeleteDialog(
+                      context,
+                      count: _selectedCredIds.length,
+                      unit: '条账号',
+                    );
+                    if (!ok) return;
+                    await widget.store.deleteAccountCredentialsBatch(
+                      bookId: book.id,
+                      credentialIds: Set<String>.from(_selectedCredIds),
+                    );
+                    if (mounted) {
+                      setState(() {
+                        _selectedCredIds.clear();
+                        _selecting = false;
+                      });
+                    }
+                  },
+                  onDone: () => setState(() {
+                    _selecting = false;
+                    _selectedCredIds.clear();
+                  }),
+                )
+              : null,
           body: Column(
             children: [
               if (_searching)
@@ -549,8 +641,27 @@ class _AccountBookPageState extends State<AccountBookPage> {
                                         ),
                                       ),
                                       InkWell(
-                                        onTap: () =>
-                                            _openAddCredentialToGroupSheet(group),
+                                        onTap: _selecting
+                                            ? () {
+                                                final ids = group.credentials
+                                                    .map((c) => c.id)
+                                                    .toList();
+                                                final allIn = ids.isNotEmpty &&
+                                                    ids.every(
+                                                      _selectedCredIds.contains,
+                                                    );
+                                                setState(() {
+                                                  if (allIn) {
+                                                    _selectedCredIds.removeAll(ids);
+                                                  } else {
+                                                    _selectedCredIds.addAll(ids);
+                                                  }
+                                                });
+                                              }
+                                            : () =>
+                                                _openAddCredentialToGroupSheet(
+                                                  group,
+                                                ),
                                         borderRadius: BorderRadius.circular(6),
                                         child: Padding(
                                           padding: const EdgeInsets.symmetric(
@@ -558,7 +669,7 @@ class _AccountBookPageState extends State<AccountBookPage> {
                                             vertical: 3,
                                           ),
                                           child: Text(
-                                            '+ 加账号',
+                                            _selecting ? '全选本组' : '+ 加账号',
                                             style: TextStyle(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w500,
@@ -577,7 +688,26 @@ class _AccountBookPageState extends State<AccountBookPage> {
                                   final cred = group.credentials[cIdx];
                                   final isLast =
                                       cIdx == group.credentials.length - 1;
-                                  return Container(
+                                  return InkWell(
+                                    onTap: _selecting
+                                        ? () => setState(() {
+                                              if (_selectedCredIds
+                                                  .contains(cred.id)) {
+                                                _selectedCredIds.remove(cred.id);
+                                              } else {
+                                                _selectedCredIds.add(cred.id);
+                                              }
+                                            })
+                                        : null,
+                                    onLongPress: _selecting
+                                        ? null
+                                        : () => setState(() {
+                                              _selecting = true;
+                                              _selectedCredIds
+                                                ..clear()
+                                                ..add(cred.id);
+                                            }),
+                                    child: Container(
                                     padding: const EdgeInsets.fromLTRB(
                                       12,
                                       10,
@@ -596,6 +726,20 @@ class _AccountBookPageState extends State<AccountBookPage> {
                                     ),
                                     child: Row(
                                       children: [
+                                        if (_selecting)
+                                          Checkbox(
+                                            value: _selectedCredIds
+                                                .contains(cred.id),
+                                            visualDensity: VisualDensity.compact,
+                                            onChanged: (_) => setState(() {
+                                              if (_selectedCredIds
+                                                  .contains(cred.id)) {
+                                                _selectedCredIds.remove(cred.id);
+                                              } else {
+                                                _selectedCredIds.add(cred.id);
+                                              }
+                                            }),
+                                          ),
                                         // 账号列 + 复制按钮
                                         Expanded(
                                           child: Row(
@@ -677,6 +821,7 @@ class _AccountBookPageState extends State<AccountBookPage> {
                                         ),
                                       ],
                                     ),
+                                  ),
                                   );
                                 }),
                               ],

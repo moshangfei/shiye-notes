@@ -8,6 +8,8 @@ import 'package:image_picker/image_picker.dart';
 import '../models/notebook.dart';
 import '../services/note_ocr_service.dart';
 import '../services/notebook_store.dart';
+import '../services/office_export_service.dart';
+import '../widgets/share_export_sheet.dart';
 
 /// 手机端沉浸式书写与阅读预览页
 class NoteEditorPage extends StatefulWidget {
@@ -180,10 +182,17 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
 
     setState(() => _scanning = true);
     try {
-      final result = await NoteOcrService.pickAndRecognize(source: source);
+      final outcome = await NoteOcrService.pickAndRecognize(source: source);
       if (!mounted) return;
-      if (result == null) return;
-      if (result.text.isEmpty) {
+      if (outcome.cancelled) return;
+      if (outcome.errorMessage != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(outcome.errorMessage!)),
+        );
+        return;
+      }
+      final result = outcome.result;
+      if (result == null || result.text.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('未识别到清晰文字，请换一张正对书页的照片重试')),
         );
@@ -255,16 +264,16 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
           style: TextStyle(fontSize: 13, color: muted, fontWeight: FontWeight.w400),
         ),
         actions: [
-          IconButton(
-            tooltip: '拍照识图',
+          TextButton.icon(
             onPressed: _scanning ? null : _scanPhotoIntoNote,
             icon: _scanning
                 ? const SizedBox(
-                    width: 18,
-                    height: 18,
+                    width: 15,
+                    height: 15,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.document_scanner_outlined, size: 20),
+                : const Icon(Icons.document_scanner_outlined, size: 18),
+            label: Text(_scanning ? '识别中' : '识图'),
           ),
           TextButton.icon(
             onPressed: () async {
@@ -276,6 +285,19 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
               size: 18,
             ),
             label: Text(_previewMode ? '编辑' : '预览'),
+          ),
+          IconButton(
+            tooltip: '分享这篇笔记 (Word/Excel/PPT)',
+            icon: const Icon(Icons.ios_share_outlined, size: 20),
+            onPressed: () async {
+              await _saveNow();
+              final book = widget.store.findNotebookById(widget.bookId);
+              if (!context.mounted || book == null) return;
+              await showShareExportSheet(
+                context,
+                OfficeExportService.fromNote(book, _currentNote),
+              );
+            },
           ),
           IconButton(
             tooltip: '删除笔记',

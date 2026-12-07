@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../models/schedule.dart';
 import '../services/notebook_store.dart';
+import '../services/office_export_service.dart';
 import '../services/schedule_ocr_service.dart';
+import '../widgets/share_export_sheet.dart';
 import 'notebook_detail_page.dart';
 
 /// 课程表页面：
@@ -113,7 +116,7 @@ class _SchedulePageState extends State<SchedulePage> {
     );
   }
 
-  void _openImportSheet() {
+  void _openImportSheet({ImageSource? initialSource}) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -122,8 +125,44 @@ class _SchedulePageState extends State<SchedulePage> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
-      builder: (_) => _ImportScheduleSheet(store: widget.store),
+      builder: (_) => _ImportScheduleSheet(
+        store: widget.store,
+        initialSource: initialSource,
+      ),
     );
+  }
+
+  Future<void> _openPhotoSchedulePicker() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      useSafeArea: true,
+      builder: (sheetCtx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(
+              title: Text(
+                '拍照 / 相册读课表',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text('自动识别课表照片中的课程、周几、节次与教室'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('拍照读课表'),
+              onTap: () => Navigator.of(sheetCtx).pop(ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('从相册选图导入'),
+              onTap: () => Navigator.of(sheetCtx).pop(ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+    _openImportSheet(initialSource: source);
   }
 
   void _openCourseForm({CourseItem? initial}) {
@@ -886,10 +925,22 @@ class _SchedulePageState extends State<SchedulePage> {
               ),
             ),
             actions: [
-              TextButton.icon(
+              IconButton(
+                tooltip: '分享课表 (Word/Excel/PPT)',
+                icon: const Icon(Icons.ios_share_outlined, size: 20),
+                onPressed: () => showShareExportSheet(
+                  context,
+                  OfficeExportService.fromCourses(widget.store.courses, week),
+                ),
+              ),
+              IconButton(
+                tooltip: '拍照读课表',
+                icon: const Icon(Icons.document_scanner_outlined, size: 20),
+                onPressed: _openPhotoSchedulePicker,
+              ),
+              TextButton(
                 onPressed: _openImportSheet,
-                icon: const Icon(Icons.file_download_outlined, size: 18),
-                label: const Text('导入'),
+                child: const Text('导入'),
               ),
               IconButton(
                 tooltip: '添加课程',
@@ -1145,6 +1196,85 @@ class _SchedulePageState extends State<SchedulePage> {
                                 ),
                               );
                             }),
+                            if (widget.store.courses.isEmpty)
+                              Positioned.fill(
+                                left: _axisWidth,
+                                child: Center(
+                                  child: Container(
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 20,
+                                    ),
+                                    padding: const EdgeInsets.all(18),
+                                    decoration: BoxDecoration(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .surface
+                                          .withAlpha(240),
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: borderColor,
+                                        width: 0.9,
+                                      ),
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Text(
+                                          '还没有课程',
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          '可直接拍照/相册识别教务课表，或手动添加课程',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: muted,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 14),
+                                        FilledButton.icon(
+                                          onPressed: () => _openImportSheet(
+                                            initialSource: ImageSource.camera,
+                                          ),
+                                          icon: const Icon(
+                                            Icons.photo_camera_outlined,
+                                            size: 18,
+                                          ),
+                                          label: const Text('拍照读课表'),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            OutlinedButton.icon(
+                                              onPressed: () => _openImportSheet(
+                                                initialSource:
+                                                    ImageSource.gallery,
+                                              ),
+                                              icon: const Icon(
+                                                Icons.photo_library_outlined,
+                                                size: 16,
+                                              ),
+                                              label: const Text('相册识图'),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            TextButton(
+                                              onPressed: () =>
+                                                  _openCourseForm(),
+                                              child: const Text('手动添加'),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
                           ],
                         );
                       },
@@ -1239,9 +1369,13 @@ class _DetailInfoRow extends StatelessWidget {
 
 /// 课表批量导入弹窗
 class _ImportScheduleSheet extends StatefulWidget {
-  const _ImportScheduleSheet({required this.store});
+  const _ImportScheduleSheet({
+    required this.store,
+    this.initialSource,
+  });
 
   final NotebookStore store;
+  final ImageSource? initialSource;
 
   @override
   State<_ImportScheduleSheet> createState() => _ImportScheduleSheetState();
@@ -1261,6 +1395,16 @@ class _ImportScheduleSheetState extends State<_ImportScheduleSheet> {
       '体育选修 | 周五 7-8节 | 田径场 | 1-14周';
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.initialSource != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pickPhotoAndOcr(widget.initialSource!);
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _inputCtrl.dispose();
     super.dispose();
@@ -1275,15 +1419,23 @@ class _ImportScheduleSheetState extends State<_ImportScheduleSheet> {
     setState(() => _preview = parsed);
   }
 
-  Future<void> _pickPhotoAndOcr() async {
+  Future<void> _pickPhotoAndOcr(ImageSource source) async {
     setState(() => _recognizing = true);
     try {
-      final courses = await ScheduleOcrService.pickAndRecognize(
+      final outcome = await ScheduleOcrService.pickAndRecognize(
         nextId: widget.store.nextId,
+        source: source,
       );
       if (!mounted) return;
-      if (courses != null && courses.isNotEmpty) {
-        _inputCtrl.text = courses
+      if (outcome.cancelled) return;
+      if (outcome.errorMessage != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(outcome.errorMessage!)),
+        );
+        return;
+      }
+      if (outcome.courses.isNotEmpty) {
+        _inputCtrl.text = outcome.courses
             .map(
               (c) =>
                   '${c.name} | ${c.weekdayLabel} ${c.sectionLabel}'
@@ -1292,11 +1444,21 @@ class _ImportScheduleSheetState extends State<_ImportScheduleSheet> {
             .join('\n');
         _reparse();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('离线识别成功：共 ${courses.length} 门课程')),
+          SnackBar(content: Text('离线识别成功：共 ${outcome.courses.length} 门课程')),
         );
-      } else if (courses != null) {
+      } else {
+        if (outcome.rawText.isNotEmpty) {
+          _inputCtrl.text = outcome.rawText;
+          _reparse();
+        }
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('未识别到标准课表格子，请换张清晰截图')),
+          SnackBar(
+            content: Text(
+              outcome.rawText.isNotEmpty
+                  ? '已提取图片文字到下方，请补充“周一 1-2节”格式后导入'
+                  : '未识别到清晰课程文字，请正对课表拍照或换张清晰截图',
+            ),
+          ),
         );
       }
     } finally {
@@ -1361,16 +1523,25 @@ class _ImportScheduleSheetState extends State<_ImportScheduleSheet> {
                 Row(
                   children: [
                     TextButton.icon(
-                      onPressed: _recognizing ? null : _pickPhotoAndOcr,
+                      onPressed: _recognizing
+                          ? null
+                          : () => _pickPhotoAndOcr(ImageSource.camera),
                       icon: const Icon(Icons.photo_camera_outlined, size: 17),
-                      label: Text(_recognizing ? '识别中...' : '相册识图'),
+                      label: Text(_recognizing ? '识别中' : '拍照'),
+                    ),
+                    TextButton.icon(
+                      onPressed: _recognizing
+                          ? null
+                          : () => _pickPhotoAndOcr(ImageSource.gallery),
+                      icon: const Icon(Icons.photo_library_outlined, size: 17),
+                      label: const Text('相册'),
                     ),
                     TextButton(
                       onPressed: () {
                         _inputCtrl.text = _sampleText;
                         _reparse();
                       },
-                      child: const Text('填入示例'),
+                      child: const Text('示例'),
                     ),
                   ],
                 ),

@@ -406,6 +406,64 @@ class SettingsPage extends StatelessWidget {
                     title: const Text('从备份恢复数据'),
                     onTap: () => _restoreBackup(context),
                   ),
+                  Divider(height: 1, color: border),
+                  ListTile(
+                    leading: const Icon(Icons.auto_awesome_outlined, size: 20),
+                    title: const Text('载入示例体验数据'),
+                    subtitle: const Text('填入演示用的示例本子与课表（仅测试体验）'),
+                    onTap: () async {
+                      await store.loadSampleDemoData();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('已载入示例体验数据')),
+                        );
+                      }
+                    },
+                  ),
+                  Divider(height: 1, color: border),
+                  ListTile(
+                    leading: Icon(
+                      Icons.delete_sweep_outlined,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    title: Text(
+                      '清空全部本地数据',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                    onTap: () async {
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('清空全部本地数据'),
+                          content: const Text('确定清空当前所有记事本、课表和待办吗？此操作不可撤销。'),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.of(ctx).pop(false),
+                              child: const Text('取消'),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.of(ctx).pop(true),
+                              style: TextButton.styleFrom(
+                                foregroundColor: Theme.of(ctx).colorScheme.error,
+                              ),
+                              child: const Text('确认清空'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (ok == true) {
+                        await store.clearAllLocalData();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('已清空全部本地数据')),
+                          );
+                        }
+                      }
+                    },
+                  ),
                 ],
               ),
               const SizedBox(height: 18),
@@ -417,7 +475,7 @@ class SettingsPage extends StatelessWidget {
                   ListTile(
                     title: const Text('书架笔记'),
                     subtitle: const Text('所有数据仅保存于本地设备，不上传云端'),
-                    trailing: Text('v1.0.0', style: TextStyle(color: muted)),
+                    trailing: Text('v1.0.1', style: TextStyle(color: muted)),
                   ),
                 ],
               ),

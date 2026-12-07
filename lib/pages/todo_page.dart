@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../services/notebook_store.dart';
+import '../services/office_export_service.dart';
+import '../widgets/batch_selection_bar.dart';
+import '../widgets/share_export_sheet.dart';
 import 'settings_page.dart';
 
 /// 待办清单页面：用于记录作业截止、考试提醒与日常事项
@@ -16,6 +20,8 @@ class TodoPage extends StatefulWidget {
 class _TodoPageState extends State<TodoPage> {
   final TextEditingController _inputCtrl = TextEditingController();
   final TextEditingController _dueCtrl = TextEditingController();
+  bool _selecting = false;
+  final Set<String> _selectedIds = {};
 
   @override
   void dispose() {
@@ -163,6 +169,25 @@ class _TodoPageState extends State<TodoPage> {
             ),
             actions: [
               IconButton(
+                tooltip: '分享待办 (Word/Excel/PPT)',
+                icon: const Icon(Icons.ios_share_outlined, size: 20),
+                onPressed: () => showShareExportSheet(
+                  context,
+                  OfficeExportService.fromTodos(todos),
+                ),
+              ),
+              IconButton(
+                tooltip: _selecting ? '退出多选' : '批量勾选管理',
+                icon: Icon(
+                  Icons.checklist_rounded,
+                  color: _selecting ? Theme.of(context).colorScheme.primary : null,
+                ),
+                onPressed: () => setState(() {
+                  _selecting = !_selecting;
+                  _selectedIds.clear();
+                }),
+              ),
+              IconButton(
                 tooltip: '设置',
                 icon: const Icon(Icons.settings_outlined, size: 21),
                 onPressed: () {
@@ -176,6 +201,63 @@ class _TodoPageState extends State<TodoPage> {
               const SizedBox(width: 4),
             ],
           ),
+          bottomNavigationBar: _selecting
+              ? BatchSelectionBar(
+                  selectedCount: _selectedIds.length,
+                  totalCount: todos.length,
+                  onToggleAll: () {
+                    setState(() {
+                      if (_selectedIds.length >= todos.length) {
+                        _selectedIds.clear();
+                      } else {
+                        _selectedIds
+                          ..clear()
+                          ..addAll(todos.map((t) => t.id));
+                      }
+                    });
+                  },
+                  onCopy: () async {
+                    final spec = OfficeExportService.fromTodos(
+                      todos,
+                      selectedIds: Set<String>.from(_selectedIds),
+                    );
+                    await Clipboard.setData(ClipboardData(text: spec.plainText));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('已复制 ${_selectedIds.length} 项待办')),
+                      );
+                    }
+                  },
+                  onShare: () => showShareExportSheet(
+                    context,
+                    OfficeExportService.fromTodos(
+                      todos,
+                      selectedIds: Set<String>.from(_selectedIds),
+                    ),
+                  ),
+                  onDelete: () async {
+                    final ok = await confirmBatchDeleteDialog(
+                      context,
+                      count: _selectedIds.length,
+                      unit: '项待办',
+                    );
+                    if (!ok) return;
+                    await widget.store.deleteTodosBatch(
+                      Set<String>.from(_selectedIds),
+                    );
+                    if (mounted) {
+                      setState(() {
+                        _selectedIds.clear();
+                        _selecting = false;
+                      });
+                    }
+                  },
+                  onDone: () => setState(() {
+                    _selecting = false;
+                    _selectedIds.clear();
+                  }),
+                )
+              : null,
           body: Column(
             children: [
               // 顶部快速输入区
@@ -270,7 +352,23 @@ class _TodoPageState extends State<TodoPage> {
                               borderRadius: BorderRadius.circular(12),
                               child: InkWell(
                                 borderRadius: BorderRadius.circular(12),
-                                onTap: () => widget.store.toggleTodo(item.id),
+                                onTap: _selecting
+                                    ? () => setState(() {
+                                          if (_selectedIds.contains(item.id)) {
+                                            _selectedIds.remove(item.id);
+                                          } else {
+                                            _selectedIds.add(item.id);
+                                          }
+                                        })
+                                    : () => widget.store.toggleTodo(item.id),
+                                onLongPress: _selecting
+                                    ? null
+                                    : () => setState(() {
+                                          _selecting = true;
+                                          _selectedIds
+                                            ..clear()
+                                            ..add(item.id);
+                                        }),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 12,
@@ -285,7 +383,20 @@ class _TodoPageState extends State<TodoPage> {
                                   ),
                                   child: Row(
                                     children: [
-                                      Container(
+                                      if (_selecting)
+                                        Checkbox(
+                                          value: _selectedIds.contains(item.id),
+                                          visualDensity: VisualDensity.compact,
+                                          onChanged: (_) => setState(() {
+                                            if (_selectedIds.contains(item.id)) {
+                                              _selectedIds.remove(item.id);
+                                            } else {
+                                              _selectedIds.add(item.id);
+                                            }
+                                          }),
+                                        )
+                                      else
+                                        Container(
                                         width: 22,
                                         height: 22,
                                         decoration: BoxDecoration(

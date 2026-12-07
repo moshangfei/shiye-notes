@@ -3,7 +3,10 @@ import 'package:flutter/services.dart';
 
 import '../models/notebook.dart';
 import '../services/notebook_store.dart';
+import '../services/office_export_service.dart';
+import '../widgets/batch_selection_bar.dart';
 import '../widgets/notebook_form_sheet.dart';
+import '../widgets/share_export_sheet.dart';
 
 enum _VaultFilter { all, unused, used }
 
@@ -24,6 +27,15 @@ class VaultDetailPage extends StatefulWidget {
 
 class _VaultDetailPageState extends State<VaultDetailPage> {
   _VaultFilter _filter = _VaultFilter.all;
+  bool _selecting = false;
+  final Set<String> _selectedIds = {};
+
+  void _toggleSelectMode() {
+    setState(() {
+      _selecting = !_selecting;
+      _selectedIds.clear();
+    });
+  }
 
   Future<void> _openAddSecretSheet() async {
     final secretCtrl = TextEditingController();
@@ -482,17 +494,97 @@ class _VaultDetailPageState extends State<VaultDetailPage> {
             ),
             actions: [
               IconButton(
+                tooltip: '分享导出 (Word/Excel/PPT)',
+                icon: const Icon(Icons.ios_share_outlined, size: 20),
+                onPressed: () => showShareExportSheet(
+                  context,
+                  OfficeExportService.fromNotebook(book),
+                ),
+              ),
+              IconButton(
+                tooltip: _selecting ? '退出多选' : '批量勾选管理',
+                icon: Icon(
+                  Icons.checklist_rounded,
+                  color: _selecting ? Theme.of(context).colorScheme.primary : null,
+                ),
+                onPressed: _toggleSelectMode,
+              ),
+              IconButton(
                 tooltip: '编辑本子名称与备注',
                 icon: const Icon(Icons.tune_rounded),
                 onPressed: () => _editBookMeta(book),
               ),
             ],
           ),
-          floatingActionButton: FloatingActionButton(
-            tooltip: '添加密钥',
-            onPressed: _openAddSecretSheet,
-            child: const Icon(Icons.add_rounded, size: 26),
-          ),
+          floatingActionButton: _selecting
+              ? null
+              : FloatingActionButton(
+                  tooltip: '添加密钥',
+                  onPressed: _openAddSecretSheet,
+                  child: const Icon(Icons.add_rounded, size: 26),
+                ),
+          bottomNavigationBar: _selecting
+              ? BatchSelectionBar(
+                  selectedCount: _selectedIds.length,
+                  totalCount: entries.length,
+                  onToggleAll: () {
+                    setState(() {
+                      if (_selectedIds.length >= entries.length) {
+                        _selectedIds.clear();
+                      } else {
+                        _selectedIds
+                          ..clear()
+                          ..addAll(entries.map((e) => e.id));
+                      }
+                    });
+                  },
+                  onCopy: () async {
+                    final picked = entries
+                        .where((e) => _selectedIds.contains(e.id))
+                        .map((e) => e.secret)
+                        .toList();
+                    if (picked.isEmpty) return;
+                    await Clipboard.setData(
+                      ClipboardData(text: picked.join('\n')),
+                    );
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('已复制 ${picked.length} 条密钥')),
+                      );
+                    }
+                  },
+                  onShare: () => showShareExportSheet(
+                    context,
+                    OfficeExportService.fromNotebook(
+                      book,
+                      selectedIds: Set<String>.from(_selectedIds),
+                    ),
+                  ),
+                  onDelete: () async {
+                    final count = _selectedIds.length;
+                    final ok = await confirmBatchDeleteDialog(
+                      context,
+                      count: count,
+                      unit: '条密钥',
+                    );
+                    if (!ok) return;
+                    await widget.store.deleteSecretsBatch(
+                      bookId: book.id,
+                      entryIds: Set<String>.from(_selectedIds),
+                    );
+                    if (mounted) {
+                      setState(() {
+                        _selectedIds.clear();
+                        _selecting = false;
+                      });
+                    }
+                  },
+                  onDone: () => setState(() {
+                    _selecting = false;
+                    _selectedIds.clear();
+                  }),
+                )
+              : null,
           body: Column(
             children: [
               // 顶部状态筛选栏
@@ -503,19 +595,28 @@ class _VaultDetailPageState extends State<VaultDetailPage> {
                     _VaultFilterChip(
                       label: '全部 (${book.secretEntries.length})',
                       selected: _filter == _VaultFilter.all,
-                      onTap: () => setState(() => _filter = _VaultFilter.all),
+                      onTap: () => setState(() {
+                        _filter = _VaultFilter.all;
+                        _selectedIds.clear();
+                      }),
                     ),
                     const SizedBox(width: 8),
                     _VaultFilterChip(
                       label: '未使用 ($unusedCount)',
                       selected: _filter == _VaultFilter.unused,
-                      onTap: () => setState(() => _filter = _VaultFilter.unused),
+                      onTap: () => setState(() {
+                        _filter = _VaultFilter.unused;
+                        _selectedIds.clear();
+                      }),
                     ),
                     const SizedBox(width: 8),
                     _VaultFilterChip(
                       label: '已使用 ($usedCount)',
                       selected: _filter == _VaultFilter.used,
-                      onTap: () => setState(() => _filter = _VaultFilter.used),
+                      onTap: () => setState(() {
+                        _filter = _VaultFilter.used;
+                        _selectedIds.clear();
+                      }),
                     ),
                   ],
                 ),
@@ -533,6 +634,7 @@ class _VaultDetailPageState extends State<VaultDetailPage> {
                 ),
                 child: Row(
                   children: [
+                    if (_selecting) const SizedBox(width: 34),
                     Expanded(
                       child: Text(
                         '密钥 / 号码',
@@ -601,7 +703,25 @@ class _VaultDetailPageState extends State<VaultDetailPage> {
                           final entry = entries[index];
                           final isLast = index == entries.length - 1;
 
-                          return Container(
+                          return InkWell(
+                            onTap: _selecting
+                                ? () => setState(() {
+                                      if (_selectedIds.contains(entry.id)) {
+                                        _selectedIds.remove(entry.id);
+                                      } else {
+                                        _selectedIds.add(entry.id);
+                                      }
+                                    })
+                                : null,
+                            onLongPress: _selecting
+                                ? null
+                                : () => setState(() {
+                                      _selecting = true;
+                                      _selectedIds
+                                        ..clear()
+                                        ..add(entry.id);
+                                    }),
+                            child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
                               vertical: 10,
@@ -621,6 +741,21 @@ class _VaultDetailPageState extends State<VaultDetailPage> {
                             ),
                             child: Row(
                               children: [
+                                if (_selecting)
+                                  SizedBox(
+                                    width: 34,
+                                    child: Checkbox(
+                                      value: _selectedIds.contains(entry.id),
+                                      visualDensity: VisualDensity.compact,
+                                      onChanged: (_) => setState(() {
+                                        if (_selectedIds.contains(entry.id)) {
+                                          _selectedIds.remove(entry.id);
+                                        } else {
+                                          _selectedIds.add(entry.id);
+                                        }
+                                      }),
+                                    ),
+                                  ),
                                 // 1. 前面：用户输入（未使用仅部分显示；√ 勾选后隐藏所有字符）
                                 Expanded(
                                   child: Column(
@@ -786,6 +921,7 @@ class _VaultDetailPageState extends State<VaultDetailPage> {
                                 ),
                               ],
                             ),
+                          ),
                           );
                         },
                       ),

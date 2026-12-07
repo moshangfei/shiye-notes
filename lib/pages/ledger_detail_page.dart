@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/notebook.dart';
 import '../services/notebook_store.dart';
+import '../services/office_export_service.dart';
+import '../widgets/batch_selection_bar.dart';
 import '../widgets/notebook_form_sheet.dart';
+import '../widgets/share_export_sheet.dart';
 
 /// 记账本详情页：收支汇总 + 流水列表 + 记一笔弹窗
 class LedgerDetailPage extends StatefulWidget {
@@ -22,6 +26,8 @@ class LedgerDetailPage extends StatefulWidget {
 class _LedgerDetailPageState extends State<LedgerDetailPage> {
   static const List<String> _expenseCategories = ['餐饮', '交通', '购物', '日用', '学习', '其他'];
   static const List<String> _incomeCategories = ['兼职', '工资', '生活费', '报销', '其他'];
+  bool _selecting = false;
+  final Set<String> _selectedIds = {};
 
   Future<void> _openAddEntrySheet() async {
     final amountCtrl = TextEditingController();
@@ -214,17 +220,96 @@ class _LedgerDetailPageState extends State<LedgerDetailPage> {
             ),
             actions: [
               IconButton(
+                tooltip: '分享导出 (Word/Excel/PPT)',
+                icon: const Icon(Icons.ios_share_outlined, size: 20),
+                onPressed: () => showShareExportSheet(
+                  context,
+                  OfficeExportService.fromNotebook(book),
+                ),
+              ),
+              IconButton(
+                tooltip: _selecting ? '退出多选' : '批量勾选管理',
+                icon: Icon(
+                  Icons.checklist_rounded,
+                  color: _selecting ? Theme.of(context).colorScheme.primary : null,
+                ),
+                onPressed: () => setState(() {
+                  _selecting = !_selecting;
+                  _selectedIds.clear();
+                }),
+              ),
+              IconButton(
                 tooltip: '编辑记账本',
                 icon: const Icon(Icons.tune_rounded),
                 onPressed: () => _editBookMeta(book),
               ),
             ],
           ),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: _openAddEntrySheet,
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('记一笔'),
-          ),
+          floatingActionButton: _selecting
+              ? null
+              : FloatingActionButton.extended(
+                  onPressed: _openAddEntrySheet,
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('记一笔'),
+                ),
+          bottomNavigationBar: _selecting
+              ? BatchSelectionBar(
+                  selectedCount: _selectedIds.length,
+                  totalCount: book.ledgerEntries.length,
+                  onToggleAll: () {
+                    setState(() {
+                      if (_selectedIds.length >= book.ledgerEntries.length) {
+                        _selectedIds.clear();
+                      } else {
+                        _selectedIds
+                          ..clear()
+                          ..addAll(book.ledgerEntries.map((e) => e.id));
+                      }
+                    });
+                  },
+                  onCopy: () async {
+                    final spec = OfficeExportService.fromNotebook(
+                      book,
+                      selectedIds: Set<String>.from(_selectedIds),
+                    );
+                    await Clipboard.setData(ClipboardData(text: spec.plainText));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('已复制 ${_selectedIds.length} 笔流水')),
+                      );
+                    }
+                  },
+                  onShare: () => showShareExportSheet(
+                    context,
+                    OfficeExportService.fromNotebook(
+                      book,
+                      selectedIds: Set<String>.from(_selectedIds),
+                    ),
+                  ),
+                  onDelete: () async {
+                    final ok = await confirmBatchDeleteDialog(
+                      context,
+                      count: _selectedIds.length,
+                      unit: '笔流水',
+                    );
+                    if (!ok) return;
+                    await widget.store.deleteLedgerBatch(
+                      bookId: book.id,
+                      entryIds: Set<String>.from(_selectedIds),
+                    );
+                    if (mounted) {
+                      setState(() {
+                        _selectedIds.clear();
+                        _selecting = false;
+                      });
+                    }
+                  },
+                  onDone: () => setState(() {
+                    _selecting = false;
+                    _selectedIds.clear();
+                  }),
+                )
+              : null,
           body: Column(
             children: [
               // 顶部汇总卡片
@@ -289,7 +374,26 @@ class _LedgerDetailPageState extends State<LedgerDetailPage> {
                                 color: Theme.of(context).colorScheme.error,
                               ),
                             ),
-                            child: Container(
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: _selecting
+                                  ? () => setState(() {
+                                        if (_selectedIds.contains(entry.id)) {
+                                          _selectedIds.remove(entry.id);
+                                        } else {
+                                          _selectedIds.add(entry.id);
+                                        }
+                                      })
+                                  : null,
+                              onLongPress: _selecting
+                                  ? null
+                                  : () => setState(() {
+                                        _selecting = true;
+                                        _selectedIds
+                                          ..clear()
+                                          ..add(entry.id);
+                                      }),
+                              child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
                                 vertical: 12,
@@ -301,6 +405,18 @@ class _LedgerDetailPageState extends State<LedgerDetailPage> {
                               ),
                               child: Row(
                                 children: [
+                                  if (_selecting)
+                                    Checkbox(
+                                      value: _selectedIds.contains(entry.id),
+                                      visualDensity: VisualDensity.compact,
+                                      onChanged: (_) => setState(() {
+                                        if (_selectedIds.contains(entry.id)) {
+                                          _selectedIds.remove(entry.id);
+                                        } else {
+                                          _selectedIds.add(entry.id);
+                                        }
+                                      }),
+                                    ),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 8,
@@ -359,6 +475,7 @@ class _LedgerDetailPageState extends State<LedgerDetailPage> {
                                   ),
                                 ],
                               ),
+                            ),
                             ),
                           );
                         },

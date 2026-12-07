@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../models/notebook.dart';
 import '../services/note_ocr_service.dart';
 import '../services/notebook_store.dart';
+import '../services/office_export_service.dart';
+import '../widgets/batch_selection_bar.dart';
 import '../widgets/notebook_form_sheet.dart';
+import '../widgets/share_export_sheet.dart';
 import 'note_editor_page.dart';
 
 /// 记事本内部列表页：展示本册笔记、筛选与左滑删除
@@ -24,6 +28,9 @@ class NotebookDetailPage extends StatefulWidget {
 
 class _NotebookDetailPageState extends State<NotebookDetailPage> {
   bool _searching = false;
+  bool _scanning = false;
+  bool _selecting = false;
+  final Set<String> _selectedIds = {};
   String _query = '';
   final TextEditingController _searchCtrl = TextEditingController();
 
@@ -60,6 +67,7 @@ class _NotebookDetailPageState extends State<NotebookDetailPage> {
   }
 
   Future<void> _scanBookToNewNote() async {
+    if (_scanning) return;
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       useSafeArea: true,
@@ -90,27 +98,39 @@ class _NotebookDetailPageState extends State<NotebookDetailPage> {
     );
     if (source == null || !mounted) return;
 
-    final result = await NoteOcrService.pickAndRecognize(source: source);
-    if (!mounted) return;
-    if (result == null) return;
-    if (result.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('未识别到清晰文字，请换一张正对书页的照片重试')),
-      );
-      return;
-    }
+    setState(() => _scanning = true);
+    try {
+      final outcome = await NoteOcrService.pickAndRecognize(source: source);
+      if (!mounted) return;
+      if (outcome.cancelled) return;
+      if (outcome.errorMessage != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(outcome.errorMessage!)),
+        );
+        return;
+      }
+      final result = outcome.result;
+      if (result == null || result.text.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('未识别到清晰文字，请换一张正对书页的照片重试')),
+        );
+        return;
+      }
 
-    final firstLine = result.text.split('\n').first.trim();
-    final title = firstLine.length > 24 ? firstLine.substring(0, 24) : firstLine;
-    final emptyNote = await widget.store.createNote(widget.bookId);
-    final filledNote = emptyNote.copyWith(
-      title: title.isEmpty ? '书页识图笔记' : title,
-      content: result.text,
-      imagePaths: [result.imagePath],
-    );
-    await widget.store.saveNote(bookId: widget.bookId, note: filledNote);
-    if (!mounted) return;
-    await _openNote(filledNote);
+      final firstLine = result.text.split('\n').first.trim();
+      final title = firstLine.length > 24 ? firstLine.substring(0, 24) : firstLine;
+      final emptyNote = await widget.store.createNote(widget.bookId);
+      final filledNote = emptyNote.copyWith(
+        title: title.isEmpty ? '书页识图笔记' : title,
+        content: result.text,
+        imagePaths: [result.imagePath],
+      );
+      await widget.store.saveNote(bookId: widget.bookId, note: filledNote);
+      if (!mounted) return;
+      await _openNote(filledNote);
+    } finally {
+      if (mounted) setState(() => _scanning = false);
+    }
   }
 
   Future<void> _editBookCover(Notebook book) async {
@@ -195,10 +215,35 @@ class _NotebookDetailPageState extends State<NotebookDetailPage> {
                   });
                 },
               ),
+              TextButton.icon(
+                onPressed: _scanning ? null : _scanBookToNewNote,
+                icon: _scanning
+                    ? const SizedBox(
+                        width: 15,
+                        height: 15,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.document_scanner_outlined, size: 18),
+                label: Text(_scanning ? '识别中' : '识图'),
+              ),
               IconButton(
-                tooltip: '拍照识图记笔记',
-                icon: const Icon(Icons.document_scanner_outlined),
-                onPressed: _scanBookToNewNote,
+                tooltip: '分享导出 (Word/Excel/PPT)',
+                icon: const Icon(Icons.ios_share_outlined, size: 20),
+                onPressed: () => showShareExportSheet(
+                  context,
+                  OfficeExportService.fromNotebook(book),
+                ),
+              ),
+              IconButton(
+                tooltip: _selecting ? '退出多选' : '批量勾选管理',
+                icon: Icon(
+                  Icons.checklist_rounded,
+                  color: _selecting ? Theme.of(context).colorScheme.primary : null,
+                ),
+                onPressed: () => setState(() {
+                  _selecting = !_selecting;
+                  _selectedIds.clear();
+                }),
               ),
               IconButton(
                 tooltip: '编辑记事本',
@@ -207,11 +252,71 @@ class _NotebookDetailPageState extends State<NotebookDetailPage> {
               ),
             ],
           ),
-          floatingActionButton: FloatingActionButton(
-            tooltip: '新建笔记',
-            onPressed: _createAndOpenNote,
-            child: const Icon(Icons.edit_note_rounded, size: 26),
-          ),
+          floatingActionButton: _selecting
+              ? null
+              : FloatingActionButton(
+                  tooltip: '新建笔记',
+                  onPressed: _createAndOpenNote,
+                  child: const Icon(Icons.edit_note_rounded, size: 26),
+                ),
+          bottomNavigationBar: _selecting
+              ? BatchSelectionBar(
+                  selectedCount: _selectedIds.length,
+                  totalCount: filteredNotes.length,
+                  onToggleAll: () {
+                    setState(() {
+                      if (_selectedIds.length >= filteredNotes.length) {
+                        _selectedIds.clear();
+                      } else {
+                        _selectedIds
+                          ..clear()
+                          ..addAll(filteredNotes.map((n) => n.id));
+                      }
+                    });
+                  },
+                  onCopy: () async {
+                    final spec = OfficeExportService.fromNotebook(
+                      book,
+                      selectedIds: Set<String>.from(_selectedIds),
+                    );
+                    await Clipboard.setData(ClipboardData(text: spec.plainText));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('已复制 ${_selectedIds.length} 篇笔记')),
+                      );
+                    }
+                  },
+                  onShare: () => showShareExportSheet(
+                    context,
+                    OfficeExportService.fromNotebook(
+                      book,
+                      selectedIds: Set<String>.from(_selectedIds),
+                    ),
+                  ),
+                  onDelete: () async {
+                    final ok = await confirmBatchDeleteDialog(
+                      context,
+                      count: _selectedIds.length,
+                      unit: '篇笔记',
+                    );
+                    if (!ok) return;
+                    await widget.store.deleteNotesBatch(
+                      bookId: book.id,
+                      noteIds: Set<String>.from(_selectedIds),
+                    );
+                    if (mounted) {
+                      setState(() {
+                        _selectedIds.clear();
+                        _selecting = false;
+                      });
+                    }
+                  },
+                  onDone: () => setState(() {
+                    _selecting = false;
+                    _selectedIds.clear();
+                  }),
+                )
+              : null,
           body: Column(
             children: [
               if (_searching)
@@ -248,6 +353,15 @@ class _NotebookDetailPageState extends State<NotebookDetailPage> {
                                   onPressed: _createAndOpenNote,
                                   icon: const Icon(Icons.add_rounded),
                                   label: const Text('写下第一页笔记'),
+                                ),
+                                const SizedBox(height: 10),
+                                OutlinedButton.icon(
+                                  onPressed: _scanning ? null : _scanBookToNewNote,
+                                  icon: const Icon(
+                                    Icons.document_scanner_outlined,
+                                    size: 18,
+                                  ),
+                                  label: const Text('拍照识图记笔记'),
                                 ),
                               ],
                             ],
@@ -286,7 +400,25 @@ class _NotebookDetailPageState extends State<NotebookDetailPage> {
                             },
                             child: _NoteListCard(
                               note: note,
-                              onTap: () => _openNote(note),
+                              selecting: _selecting,
+                              selected: _selectedIds.contains(note.id),
+                              onTap: _selecting
+                                  ? () => setState(() {
+                                        if (_selectedIds.contains(note.id)) {
+                                          _selectedIds.remove(note.id);
+                                        } else {
+                                          _selectedIds.add(note.id);
+                                        }
+                                      })
+                                  : () => _openNote(note),
+                              onLongPress: _selecting
+                                  ? null
+                                  : () => setState(() {
+                                        _selecting = true;
+                                        _selectedIds
+                                          ..clear()
+                                          ..add(note.id);
+                                      }),
                             ),
                           );
                         },
@@ -308,10 +440,16 @@ class _NoteListCard extends StatelessWidget {
   const _NoteListCard({
     required this.note,
     required this.onTap,
+    this.selecting = false,
+    this.selected = false,
+    this.onLongPress,
   });
 
   final NoteItem note;
   final VoidCallback onTap;
+  final bool selecting;
+  final bool selected;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -324,6 +462,7 @@ class _NoteListCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -331,22 +470,32 @@ class _NoteListCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: border, width: 0.8),
           ),
-          child: Column(
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      note.displayTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
+              if (selecting)
+                Checkbox(
+                  value: selected,
+                  visualDensity: VisualDensity.compact,
+                  onChanged: (_) => onTap(),
+                ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            note.displayTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
                   if (note.imagePaths.isNotEmpty)
                     Container(
                       margin: const EdgeInsets.only(left: 8),
@@ -396,6 +545,9 @@ class _NoteListCard extends StatelessWidget {
                     style: TextStyle(fontSize: 11.5, color: muted),
                   ),
                 ],
+              ),
+                  ],
+                ),
               ),
             ],
           ),

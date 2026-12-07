@@ -9,6 +9,7 @@ import 'ledger_detail_page.dart';
 import 'notebook_detail_page.dart';
 import 'reminder_book_page.dart';
 import 'vault_detail_page.dart';
+import 'vocab_book_page.dart';
 
 /// 首页书架：3 列紧凑书架排布（网格末尾提供新建入口）
 class BookshelfPage extends StatefulWidget {
@@ -188,6 +189,10 @@ class _BookshelfPageState extends State<BookshelfPage> {
           bookId: book.id,
         ),
       NotebookType.reminder => ReminderBookPage(
+          store: widget.store,
+          bookId: book.id,
+        ),
+      NotebookType.vocab => VocabBookPage(
           store: widget.store,
           bookId: book.id,
         ),
