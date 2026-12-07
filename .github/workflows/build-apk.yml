@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -103,3 +106,14 @@ jobs:
           name: shiye-notes-android-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+
+      - name: Publish direct APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk shiye-notes.apk
+          if gh release view v1.0.0 >/dev/null 2>&1; then
+            gh release upload v1.0.0 shiye-notes.apk --clobber
+          else
+            gh release create v1.0.0 shiye-notes.apk --title "书架笔记 Android v1.0.0" --notes "安卓手机点击下方 shiye-notes.apk 即可直接下载安装（无需解压、无需登录 GitHub）。"
+          fi
