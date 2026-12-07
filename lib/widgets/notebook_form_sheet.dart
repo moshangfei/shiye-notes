@@ -203,6 +203,7 @@ class _NotebookFormSheetState extends State<_NotebookFormSheet> {
                             NotebookType.vault => '如：API与卡密本',
                             NotebookType.account => '如：常用账号本',
                             NotebookType.reminder => '如：生活与签到提醒',
+                            NotebookType.vocab => '如：英语四六级词汇',
                           },
                           counterText: '',
                         ),
