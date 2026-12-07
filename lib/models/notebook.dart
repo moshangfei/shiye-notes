@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
-/// 本子类型：笔记本 / 记账本 / 密钥本 / 账号本 / 生活提醒
+/// 本子类型：笔记本 / 记账本 / 密钥本 / 账号本 / 生活提醒 / 英语本
 enum NotebookType {
   note(id: 'note', label: '笔记本', defaultTag: '笔记'),
   ledger(id: 'ledger', label: '记账本', defaultTag: '记账'),
   vault(id: 'vault', label: '密钥本', defaultTag: '密钥'),
   account(id: 'account', label: '账号本', defaultTag: '账号'),
-  reminder(id: 'reminder', label: '生活提醒', defaultTag: '提醒');
+  reminder(id: 'reminder', label: '生活提醒', defaultTag: '提醒'),
+  vocab(id: 'vocab', label: '英语本', defaultTag: '英语');
 
   const NotebookType({
     required this.id,
@@ -557,7 +558,60 @@ class ReminderEntry {
   }
 }
 
-/// 记事本（书架上的每本本子，支持笔记本 / 记账本 / 密钥本 / 账号本 / 生活提醒）
+/// 英语本词汇条目：英文单词/短句 + 音标 + 中文释义（支持点击朗读）
+class VocabEntry {
+  const VocabEntry({
+    required this.id,
+    required this.word,
+    this.phonetic = '',
+    this.meaning = '',
+    required this.createdAt,
+  });
+
+  final String id;
+  final String word;
+  final String phonetic;
+  final String meaning;
+  final int createdAt;
+
+  VocabEntry copyWith({
+    String? id,
+    String? word,
+    String? phonetic,
+    String? meaning,
+    int? createdAt,
+  }) {
+    return VocabEntry(
+      id: id ?? this.id,
+      word: word ?? this.word,
+      phonetic: phonetic ?? this.phonetic,
+      meaning: meaning ?? this.meaning,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'word': word,
+      'phonetic': phonetic,
+      'meaning': meaning,
+      'createdAt': createdAt,
+    };
+  }
+
+  factory VocabEntry.fromJson(Map<String, dynamic> json) {
+    return VocabEntry(
+      id: json['id'] as String? ?? '',
+      word: json['word'] as String? ?? '',
+      phonetic: json['phonetic'] as String? ?? '',
+      meaning: json['meaning'] as String? ?? '',
+      createdAt: (json['createdAt'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+/// 记事本（书架上的每本本子，支持笔记本 / 记账本 / 密钥本 / 账号本 / 生活提醒 / 英语本）
 class Notebook {
   const Notebook({
     required this.id,
@@ -574,6 +628,7 @@ class Notebook {
     this.secretEntries = const [],
     this.accountGroups = const [],
     this.reminderEntries = const [],
+    this.vocabEntries = const [],
   });
 
   final String id;
@@ -590,6 +645,7 @@ class Notebook {
   final List<SecretEntry> secretEntries;
   final List<AccountGroup> accountGroups;
   final List<ReminderEntry> reminderEntries;
+  final List<VocabEntry> vocabEntries;
 
   String get countLabel => switch (type) {
         NotebookType.note => '${notes.length}篇',
@@ -598,6 +654,7 @@ class Notebook {
         NotebookType.account =>
           '${accountGroups.fold<int>(0, (sum, g) => sum + g.credentials.length)}个',
         NotebookType.reminder => '${reminderEntries.length}项',
+        NotebookType.vocab => '${vocabEntries.length}词',
       };
 
   Notebook copyWith({
@@ -615,6 +672,7 @@ class Notebook {
     List<SecretEntry>? secretEntries,
     List<AccountGroup>? accountGroups,
     List<ReminderEntry>? reminderEntries,
+    List<VocabEntry>? vocabEntries,
   }) {
     return Notebook(
       id: id ?? this.id,
@@ -631,6 +689,7 @@ class Notebook {
       secretEntries: secretEntries ?? this.secretEntries,
       accountGroups: accountGroups ?? this.accountGroups,
       reminderEntries: reminderEntries ?? this.reminderEntries,
+      vocabEntries: vocabEntries ?? this.vocabEntries,
     );
   }
 
@@ -650,6 +709,7 @@ class Notebook {
       'secretEntries': secretEntries.map((s) => s.toJson()).toList(),
       'accountGroups': accountGroups.map((g) => g.toJson()).toList(),
       'reminderEntries': reminderEntries.map((r) => r.toJson()).toList(),
+      'vocabEntries': vocabEntries.map((v) => v.toJson()).toList(),
     };
   }
 
@@ -659,6 +719,7 @@ class Notebook {
     final rawSecrets = json['secretEntries'] as List<dynamic>? ?? const [];
     final rawAccounts = json['accountGroups'] as List<dynamic>? ?? const [];
     final rawReminders = json['reminderEntries'] as List<dynamic>? ?? const [];
+    final rawVocab = json['vocabEntries'] as List<dynamic>? ?? const [];
     return Notebook(
       id: json['id'] as String? ?? '',
       type: NotebookType.fromId(json['type'] as String?),
@@ -688,6 +749,10 @@ class Notebook {
       reminderEntries: rawReminders
           .whereType<Map<String, dynamic>>()
           .map(ReminderEntry.fromJson)
+          .toList(),
+      vocabEntries: rawVocab
+          .whereType<Map<String, dynamic>>()
+          .map(VocabEntry.fromJson)
           .toList(),
     );
   }
