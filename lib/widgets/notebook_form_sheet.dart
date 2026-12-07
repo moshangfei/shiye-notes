@@ -90,6 +90,7 @@ class _NotebookFormSheetState extends State<_NotebookFormSheet> {
           NotebookType.vault => BookCoverTheme.slate,
           NotebookType.account => BookCoverTheme.violet,
           NotebookType.reminder => BookCoverTheme.rose,
+          NotebookType.vocab => BookCoverTheme.teal,
         };
       }
     });

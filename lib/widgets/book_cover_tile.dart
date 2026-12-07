@@ -28,6 +28,7 @@ class BookCoverCard extends StatelessWidget {
         NotebookType.vault => Icons.key_outlined,
         NotebookType.account => Icons.person_outline_rounded,
         NotebookType.reminder => Icons.notifications_none_rounded,
+        NotebookType.vocab => Icons.volume_up_outlined,
       };
 
   @override
