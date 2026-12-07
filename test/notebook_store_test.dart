@@ -235,6 +235,11 @@ void main() {
   });
 
   testWidgets('HomeShell renders bookshelf with account, vault and ledger books', (tester) async {
+    tester.view.physicalSize = const Size(1080, 1920);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final store = NotebookStore();
     await store.init();
 
@@ -243,6 +248,11 @@ void main() {
 
     expect(find.text('我的书架'), findsOneWidget);
     expect(find.text('常用账号本'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.text('API与卡密本').first,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('API与卡密本'), findsWidgets);
     expect(find.text('日常记账'), findsWidgets);
   });
