@@ -248,11 +248,6 @@ void main() {
 
     expect(find.text('我的书架'), findsOneWidget);
     expect(find.text('常用账号本'), findsWidgets);
-    await tester.scrollUntilVisible(
-      find.text('API与卡密本').first,
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
     expect(find.text('API与卡密本'), findsWidgets);
     expect(find.text('日常记账'), findsWidgets);
   });
