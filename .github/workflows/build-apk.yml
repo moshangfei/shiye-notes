@@ -47,13 +47,44 @@ jobs:
               manifest = manifest.replace("<application", perms + "    <application", 1)
               manifest_path.write_text(manifest, encoding="utf-8")
 
-          for gradle_name in ("android/app/build.gradle.kts", "android/app/build.gradle"):
-              p = Path(gradle_name)
-              if p.exists():
-                  txt = p.read_text(encoding="utf-8")
-                  txt = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 21", txt)
-                  txt = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 21", txt)
-                  p.write_text(txt, encoding="utf-8")
+          proguard_path = Path("android/app/proguard-rules.pro")
+          proguard_path.write_text(
+              "-dontwarn com.google.mlkit.vision.text.chinese.**\n"
+              "-dontwarn com.google.mlkit.vision.text.devanagari.**\n"
+              "-dontwarn com.google.mlkit.vision.text.japanese.**\n"
+              "-dontwarn com.google.mlkit.vision.text.korean.**\n",
+              encoding="utf-8",
+          )
+
+          kts_path = Path("android/app/build.gradle.kts")
+          if kts_path.exists():
+              txt = kts_path.read_text(encoding="utf-8")
+              txt = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 21", txt)
+              if "proguard-rules.pro" not in txt:
+                  txt = re.sub(
+                      r"(release\s*\{)",
+                      r'\1\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")',
+                      txt,
+                      count=1,
+                  )
+              if "text-recognition-chinese" not in txt:
+                  txt += '\ndependencies {\n    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")\n}\n'
+              kts_path.write_text(txt, encoding="utf-8")
+
+          groovy_path = Path("android/app/build.gradle")
+          if groovy_path.exists():
+              txt = groovy_path.read_text(encoding="utf-8")
+              txt = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 21", txt)
+              if "proguard-rules.pro" not in txt:
+                  txt = re.sub(
+                      r"(release\s*\{)",
+                      r"\1\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'",
+                      txt,
+                      count=1,
+                  )
+              if "text-recognition-chinese" not in txt:
+                  txt += "\ndependencies {\n    implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'\n}\n"
+              groovy_path.write_text(txt, encoding="utf-8")
 
       - name: Install dependencies
         run: flutter pub get
