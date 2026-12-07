@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,12 +7,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shiye_notes/main.dart';
 import 'package:shiye_notes/models/notebook.dart';
 import 'package:shiye_notes/models/schedule.dart';
+import 'package:shiye_notes/pages/vocab_book_page.dart';
 import 'package:shiye_notes/services/notebook_store.dart';
+import 'package:shiye_notes/services/office_export_service.dart';
 import 'package:shiye_notes/services/schedule_ocr_service.dart';
 
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  test('Fresh install starts completely empty without demo records', () async {
+    final store = NotebookStore();
+    await store.init();
+    expect(store.notebooks, isEmpty);
+    expect(store.courses, isEmpty);
+    expect(store.todos, isEmpty);
   });
 
   test('Secret vault masks unused partially and hides all chars when checked', () async {
@@ -94,7 +105,7 @@ void main() {
 
   test('Schedule parser parses weeks, parity, and store supports week switching & editing', () async {
     final store = NotebookStore();
-    await store.init();
+    await store.init(seedIfEmpty: true);
 
     final parsed = ScheduleParser.parse(
       '线性代数 | 周一 3-4节 | 教B-102 | 刘老师 | 1-16周(单)\n'
@@ -169,7 +180,7 @@ void main() {
 
   test('Life reminder book supports daily app check-in and next-day reset', () async {
     final store = NotebookStore();
-    await store.init();
+    await store.init(seedIfEmpty: true);
 
     expect(store.showWeekend, isTrue);
     expect(store.courses.any((c) => c.weekday == 6), isTrue);
@@ -241,7 +252,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final store = NotebookStore();
-    await store.init();
+    await store.init(seedIfEmpty: true);
 
     await tester.pumpWidget(NotesApp(store: store));
     await tester.pumpAndSettle();
@@ -266,5 +277,102 @@ void main() {
     await store.setSemesterStartDate(DateTime(2026, 11, 2));
     await store.syncAutoWeek(DateTime(2026, 12, 7));
     expect(store.currentWeek, 6);
+  });
+
+  test('English vocab book supports row CRUD, batch import, and JSON round-trip', () async {
+    final store = NotebookStore();
+    await store.init();
+
+    final vocabBook = await store.createNotebook(
+      type: NotebookType.vocab,
+      title: '四六级词汇',
+      desc: '英文 + 音标 + 中文点击朗读',
+      coverTheme: BookCoverTheme.teal,
+    );
+    await store.addVocabEntry(
+      bookId: vocabBook.id,
+      word: 'substantial',
+      phonetic: '/səbˈstænʃl/',
+      meaning: 'adj. 大量的；实质性的',
+    );
+
+    var entries = store.findNotebookById(vocabBook.id)!.vocabEntries;
+    expect(entries.length, 1);
+    expect(entries.first.word, 'substantial');
+    expect(entries.first.phonetic, '/səbˈstænʃl/');
+    expect(entries.first.meaning, 'adj. 大量的；实质性的');
+
+    final parsed = parseVocabBatchLines(
+      'inevitably | /ɪnˈevɪtəbli/ | adv. 不可避免地\n'
+      'efficient /ɪˈfɪʃnt/ adj. 高效的',
+      store.nextId,
+    );
+    expect(parsed.length, 2);
+    expect(parsed.first.phonetic, '/ɪnˈevɪtəbli/');
+    expect(parsed.last.word, 'efficient');
+    expect(parsed.last.meaning, 'adj. 高效的');
+
+    final imported = await store.importVocabBatch(
+      bookId: vocabBook.id,
+      entries: parsed,
+    );
+    expect(imported, 2);
+
+    final updatedBook = store.findNotebookById(vocabBook.id)!;
+    expect(updatedBook.vocabEntries.length, 3);
+    expect(updatedBook.countLabel, '3词');
+
+    final decoded = Notebook.fromJson(updatedBook.toJson());
+    expect(decoded.type, NotebookType.vocab);
+    expect(decoded.vocabEntries.length, 3);
+
+    await store.deleteVocabEntry(
+      bookId: vocabBook.id,
+      entryId: updatedBook.vocabEntries.first.id,
+    );
+    expect(store.findNotebookById(vocabBook.id)!.vocabEntries.length, 2);
+  });
+
+  test('Batch deletion and Office OpenXML export (.docx/.xlsx/.pptx) work across books', () async {
+    final store = NotebookStore();
+    await store.init();
+
+    final vault = await store.createNotebook(
+      type: NotebookType.vault,
+      title: '测试密钥本',
+      desc: '批量导出与删除测试',
+      coverTheme: BookCoverTheme.slate,
+    );
+    await store.addSecretEntries(
+      bookId: vault.id,
+      secrets: ['KEY-111', 'KEY-222', 'KEY-333'],
+      label: '测试',
+    );
+    var savedVault = store.findNotebookById(vault.id)!;
+    expect(savedVault.secretEntries.length, 3);
+
+    final specAll = OfficeExportService.fromNotebook(savedVault);
+    expect(specAll.plainText, contains('KEY-111'));
+    expect(specAll.plainText, contains('KEY-333'));
+
+    final docx = OfficeExportService.buildDocxBytes(specAll);
+    final xlsx = OfficeExportService.buildXlsxBytes(specAll);
+    final pptx = OfficeExportService.buildPptxBytes(specAll);
+    for (final pkg in [docx, xlsx, pptx]) {
+      expect(pkg.length, greaterThan(200));
+      expect(pkg.sublist(0, 4), [0x50, 0x4B, 0x03, 0x04]); // PKZIP local header
+    }
+    expect(utf8.decode(docx, allowMalformed: true), contains('word/document.xml'));
+    expect(utf8.decode(xlsx, allowMalformed: true), contains('xl/worksheets/sheet1.xml'));
+    expect(utf8.decode(pptx, allowMalformed: true), contains('ppt/slides/slide1.xml'));
+
+    final toDelete = {
+      savedVault.secretEntries[0].id,
+      savedVault.secretEntries[2].id,
+    };
+    await store.deleteSecretsBatch(bookId: vault.id, entryIds: toDelete);
+    savedVault = store.findNotebookById(vault.id)!;
+    expect(savedVault.secretEntries.length, 1);
+    expect(savedVault.secretEntries.first.secret, 'KEY-222');
   });
 }
