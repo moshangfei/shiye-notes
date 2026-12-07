@@ -48,14 +48,27 @@ jobs:
           )
           if "android.permission.CAMERA" not in manifest:
               manifest = manifest.replace("<application", perms + "    <application", 1)
-              manifest_path.write_text(manifest, encoding="utf-8")
+          tts_query = (
+              "    <queries>\n"
+              "        <intent>\n"
+              '            <action android:name="android.intent.action.TTS_SERVICE" />\n'
+              "        </intent>\n"
+              "    </queries>\n"
+          )
+          if "android.intent.action.TTS_SERVICE" not in manifest:
+              manifest = manifest.replace("</manifest>", tts_query + "</manifest>", 1)
+          manifest_path.write_text(manifest, encoding="utf-8")
 
           proguard_path = Path("android/app/proguard-rules.pro")
           proguard_path.write_text(
-              "-dontwarn com.google.mlkit.vision.text.chinese.**\n"
-              "-dontwarn com.google.mlkit.vision.text.devanagari.**\n"
-              "-dontwarn com.google.mlkit.vision.text.japanese.**\n"
-              "-dontwarn com.google.mlkit.vision.text.korean.**\n",
+              "-keep class com.google.mlkit.** { *; }\n"
+              "-keep class com.google.android.gms.** { *; }\n"
+              "-keep class com.google.android.libraries.vision.** { *; }\n"
+              "-keep class com.google_mlkit_text_recognition.** { *; }\n"
+              "-keep class io.flutter.plugins.imagepicker.** { *; }\n"
+              "-dontwarn com.google.mlkit.**\n"
+              "-dontwarn com.google.android.gms.**\n"
+              "-dontwarn com.google.android.libraries.vision.**\n",
               encoding="utf-8",
           )
 
@@ -112,8 +125,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk shiye-notes.apk
-          if gh release view v1.0.0 >/dev/null 2>&1; then
-            gh release upload v1.0.0 shiye-notes.apk --clobber
+          if gh release view v1.0.1 >/dev/null 2>&1; then
+            gh release upload v1.0.1 shiye-notes.apk --clobber
           else
-            gh release create v1.0.0 shiye-notes.apk --title "书架笔记 Android v1.0.0" --notes "安卓手机点击下方 shiye-notes.apk 即可直接下载安装（无需解压、无需登录 GitHub）。"
+            gh release create v1.0.1 shiye-notes.apk --title "书架笔记 Android v1.0.1" --notes "全新空白初始状态 + 拍照/相册识图读课表与识图记笔记 + 英语本(英文/音标/中文点击朗读) + Word/Excel/PPT 导出分享 + 批量全选删除与复制（点击下方 shiye-notes.apk 直接下载安装）。"
           fi
