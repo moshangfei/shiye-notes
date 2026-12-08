@@ -335,6 +335,8 @@ class NotebookStore extends ChangeNotifier {
     String tag = '',
     String desc = '',
     BookCoverTheme coverTheme = BookCoverTheme.white,
+    String coverImagePath = '',
+    int? customColorValue,
   }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final resolvedTag = tag.trim().isEmpty ? type.defaultTag : tag.trim();
@@ -348,6 +350,8 @@ class NotebookStore extends ChangeNotifier {
       pinned: false,
       createdAt: now,
       updatedAt: now,
+      coverImagePath: coverImagePath,
+      customColorValue: customColorValue,
     );
     _notebooks.insert(0, book);
     notifyListeners();
@@ -361,6 +365,9 @@ class NotebookStore extends ChangeNotifier {
     String tag = '',
     String desc = '',
     BookCoverTheme? coverTheme,
+    String? coverImagePath,
+    int? customColorValue,
+    bool clearCustomColor = false,
   }) async {
     final index = _notebooks.indexWhere((b) => b.id == bookId);
     if (index == -1) return;
@@ -370,6 +377,9 @@ class NotebookStore extends ChangeNotifier {
       tag: tag.trim(),
       desc: desc.trim(),
       coverTheme: coverTheme ?? current.coverTheme,
+      coverImagePath: coverImagePath ?? current.coverImagePath,
+      customColorValue: customColorValue,
+      clearCustomColor: clearCustomColor,
       updatedAt: DateTime.now().millisecondsSinceEpoch,
     );
     notifyListeners();
