@@ -123,7 +123,7 @@ class ScheduleGridOcrParser {
     r'^(教学管理.*|周课表|学期课表|其他课表|第\d+周.*|课表|星期|节次|\d{1,2}月)$',
   );
   static final RegExp _locRe = RegExp(
-    r'^[@＠]|[主教综理信文实图阶A-Za-z][A-Za-z]?-?\d{3,4}|^[A-Za-z]-?\d{3,4}|^\d{3,4}[A-Za-z]?$|教[A-Za-z]?\d|实验|报告厅|体育馆|操场|教学楼|信息楼|博学楼|理科楼|综合楼|[A-Za-z]区\d',
+    r'^[@＠]|[\u4e00-\u9fffA-Za-z][A-Za-z]?-?\d{3,4}[A-Za-z]?$|^[A-Za-z]?-?\d{3,4}[A-Za-z]?$|楼|室|场|馆',
   );
   static final RegExp _weekTagRe = RegExp(r'^\d{1,2}[-~]\d{1,2}周');
 
@@ -423,7 +423,7 @@ class ScheduleGridOcrParser {
 
       for (final token in cleaned) {
         if (_weekTagRe.hasMatch(token)) continue;
-        if (!foundLoc && isLocToken(token)) {
+        if (!foundLoc && nameParts.isNotEmpty && isLocToken(token)) {
           foundLoc = true;
           locParts.add(token.replaceFirst(RegExp(r'^[@＠]'), ''));
         } else if (foundLoc && isLocToken(token)) {
