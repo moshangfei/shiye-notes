@@ -11,6 +11,7 @@ import 'package:shiye_notes/pages/vocab_book_page.dart';
 import 'package:shiye_notes/services/notebook_store.dart';
 import 'package:shiye_notes/services/office_export_service.dart';
 import 'package:shiye_notes/services/schedule_ocr_service.dart';
+import 'package:shiye_notes/services/vocab_lookup_service.dart';
 
 void main() {
   setUp(() {
@@ -375,5 +376,98 @@ void main() {
     savedVault = store.findNotebookById(vault.id)!;
     expect(savedVault.secretEntries.length, 1);
     expect(savedVault.secretEntries.first.secret, 'KEY-222');
+  });
+
+  test('ScheduleGridOcrParser handles zfjwxt timetable with date sub-row, adjacent columns, and wrapped course names', () {
+    // 模拟教务平台 1080x2400 截图：表头星期 + 12-07..12-13 日期副行 + 1-12 节 + 多行折行课程名
+    final elements = <OcrTextLine>[
+      // 星期表头 (y = 560)
+      const OcrTextLine(text: '周一', box: Rect.fromLTWH(160, 550, 60, 28)),
+      const OcrTextLine(text: '周二', box: Rect.fromLTWH(290, 550, 60, 28)),
+      const OcrTextLine(text: '周三', box: Rect.fromLTWH(420, 550, 60, 28)),
+      const OcrTextLine(text: '周四', box: Rect.fromLTWH(550, 550, 60, 28)),
+      const OcrTextLine(text: '周五', box: Rect.fromLTWH(680, 550, 60, 28)),
+      const OcrTextLine(text: '周六', box: Rect.fromLTWH(810, 550, 60, 28)),
+      const OcrTextLine(text: '周日', box: Rect.fromLTWH(940, 550, 60, 28)),
+      // 日期副行 12-07..12-13 (y = 620)
+      const OcrTextLine(text: '12-07', box: Rect.fromLTWH(155, 610, 70, 24)),
+      const OcrTextLine(text: '12-08', box: Rect.fromLTWH(285, 610, 70, 24)),
+      const OcrTextLine(text: '12-09', box: Rect.fromLTWH(415, 610, 70, 24)),
+      const OcrTextLine(text: '12-10', box: Rect.fromLTWH(545, 610, 70, 24)),
+      const OcrTextLine(text: '12-11', box: Rect.fromLTWH(675, 610, 70, 24)),
+      const OcrTextLine(text: '12-12', box: Rect.fromLTWH(805, 610, 70, 24)),
+      const OcrTextLine(text: '12-13', box: Rect.fromLTWH(935, 610, 70, 24)),
+      // 左侧 1-12 节次轴 (x = 35..80)
+      for (var s = 1; s <= 12; s++)
+        OcrTextLine(text: '$s', box: Rect.fromLTWH(42, 650.0 + (s - 1) * 120, 32, 26)),
+      // 周一 1-2 节：专业英语 主A405
+      const OcrTextLine(text: '专业', box: Rect.fromLTWH(155, 680, 70, 26)),
+      const OcrTextLine(text: '英语', box: Rect.fromLTWH(155, 712, 70, 26)),
+      const OcrTextLine(text: '主A405', box: Rect.fromLTWH(148, 746, 86, 26)),
+      // 周二 1-2 节：冶金原理 主A401（紧挨周一）
+      const OcrTextLine(text: '冶金原', box: Rect.fromLTWH(280, 680, 82, 26)),
+      const OcrTextLine(text: '理', box: Rect.fromLTWH(300, 712, 36, 26)),
+      const OcrTextLine(text: '主A401', box: Rect.fromLTWH(278, 746, 86, 26)),
+      // 周三 1-2 节：电化学原理与测试技术 主A407
+      const OcrTextLine(text: '电化学', box: Rect.fromLTWH(410, 680, 82, 26)),
+      const OcrTextLine(text: '原理与', box: Rect.fromLTWH(410, 712, 82, 26)),
+      const OcrTextLine(text: '测试技', box: Rect.fromLTWH(410, 744, 82, 26)),
+      const OcrTextLine(text: '术', box: Rect.fromLTWH(430, 776, 36, 26)),
+      const OcrTextLine(text: '主A407', box: Rect.fromLTWH(408, 810, 86, 26)),
+      // 周一 3-4 节：文献检索与科技论文写作 主A401
+      const OcrTextLine(text: '文献检', box: Rect.fromLTWH(148, 920, 82, 26)),
+      const OcrTextLine(text: '索与科', box: Rect.fromLTWH(148, 952, 82, 26)),
+      const OcrTextLine(text: '技论文', box: Rect.fromLTWH(148, 984, 82, 26)),
+      const OcrTextLine(text: '写作', box: Rect.fromLTWH(160, 1016, 56, 26)),
+      const OcrTextLine(text: '主A401', box: Rect.fromLTWH(148, 1048, 86, 26)),
+      // 周二 3-4 节：材料热力学 主A403
+      const OcrTextLine(text: '材料热', box: Rect.fromLTWH(278, 920, 82, 26)),
+      const OcrTextLine(text: '力学', box: Rect.fromLTWH(290, 952, 56, 26)),
+      const OcrTextLine(text: '主A403', box: Rect.fromLTWH(278, 986, 86, 26)),
+      // 周四 5-6 节：材料物理学 主A401
+      const OcrTextLine(text: '材料物', box: Rect.fromLTWH(538, 1160, 82, 26)),
+      const OcrTextLine(text: '理学', box: Rect.fromLTWH(550, 1192, 56, 26)),
+      const OcrTextLine(text: '主A401', box: Rect.fromLTWH(538, 1226, 86, 26)),
+      // 周二 7-8 节：无机非金属材料 主A401
+      const OcrTextLine(text: '无机非', box: Rect.fromLTWH(278, 1400, 82, 26)),
+      const OcrTextLine(text: '金属材', box: Rect.fromLTWH(278, 1432, 82, 26)),
+      const OcrTextLine(text: '料', box: Rect.fromLTWH(300, 1464, 36, 26)),
+      const OcrTextLine(text: '主A401', box: Rect.fromLTWH(278, 1498, 86, 26)),
+    ];
+
+    var seq = 0;
+    final parsed = ScheduleGridOcrParser.parse(
+      lines: elements,
+      elements: elements,
+      imageWidth: 1080,
+      imageHeight: 2400,
+      nextId: () => 'c_${++seq}',
+    );
+
+    expect(parsed.any((c) => c.name.startsWith('12-')), isFalse);
+    expect(parsed.length, 7);
+
+    CourseItem byName(String n) => parsed.firstWhere((c) => c.name == n);
+    expect(byName('专业英语').weekday, 1);
+    expect(byName('专业英语').location, '主A405');
+    expect(byName('文献检索与科技论文写作').weekday, 1);
+    expect(byName('文献检索与科技论文写作').startSection, 3);
+    expect(byName('文献检索与科技论文写作').location, '主A401');
+    expect(byName('冶金原理').weekday, 2);
+    expect(byName('冶金原理').location, '主A401');
+    expect(byName('材料热力学').weekday, 2);
+    expect(byName('材料热力学').location, '主A403');
+    expect(byName('无机非金属材料').weekday, 2);
+    expect(byName('无机非金属材料').startSection, 7);
+    expect(byName('电化学原理与测试技术').weekday, 3);
+    expect(byName('电化学原理与测试技术').location, '主A407');
+    expect(byName('材料物理学').weekday, 4);
+    expect(byName('材料物理学').startSection, 5);
+  });
+
+  test('VocabLookupService provides instant phonetic and Chinese meaning for core words', () async {
+    final res = await VocabLookupService.lookup('many');
+    expect(res.phonetic, isNotEmpty);
+    expect(res.meaning, contains('许多'));
   });
 }
