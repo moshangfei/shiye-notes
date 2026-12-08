@@ -482,7 +482,7 @@ void main() {
         type: NotebookType.vault,
         title: '自定义封面本',
         desc: '含封面图片与颜色',
-        coverTag: '私密',
+        tag: '私密',
         coverTheme: BookCoverTheme.slate,
         customColorValue: 0xFF1D4ED8,
         coverImagePath: '/mock/path/cover.jpg',
@@ -505,7 +505,7 @@ void main() {
         type: NotebookType.vault,
         title: '自定义封面本',
         desc: '',
-        coverTag: '密钥',
+        tag: '密钥',
         coverTheme: BookCoverTheme.blue,
         customColorValue: null,
         coverImagePath: '',
@@ -520,7 +520,7 @@ void main() {
 
   test('ScheduleGridOcrParser isolates 460x1024 zfjwxt timetable with merged header line and glued 10:15 left axis', () {
     // 复现用户 460x1024 课表截图场景：合行表头 + 左轴 HH:MM 粘连 + 紧密相邻第 1-3 列 + 第 3 列 7-8 节无机非金属材料
-    final mergedHeaderLine = const OcrTextLine(
+    const mergedHeaderLine = OcrTextLine(
       text: '周一 周二 周三 周四 周五 周六 周日',
       box: Rect.fromLTWH(64, 232, 386, 20),
     );
