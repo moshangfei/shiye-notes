@@ -98,7 +98,7 @@ class WeekOverride {
   }
 }
 
-/// 默认国内高校 10 节课上下课时间
+/// 默认国内高校 12 节课上下课时间
 const List<String> kDefaultSectionStartTimes = [
   '08:00',
   '08:55',
@@ -110,6 +110,8 @@ const List<String> kDefaultSectionStartTimes = [
   '16:55',
   '19:00',
   '19:55',
+  '20:50',
+  '21:40',
 ];
 
 const List<String> kDefaultSectionEndTimes = [
@@ -123,6 +125,8 @@ const List<String> kDefaultSectionEndTimes = [
   '17:40',
   '19:45',
   '20:40',
+  '21:35',
+  '22:25',
 ];
 
 /// 单门课程条目
