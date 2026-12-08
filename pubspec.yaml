@@ -1,7 +1,7 @@
 name: shiye_notes
 description: 拾页 · 简洁书架式手机记事本前端 (Flutter 跨平台)
 publish_to: "none"
-version: 1.0.2+3
+version: 1.0.3+4
 
 environment:
   sdk: ">=3.3.0 <4.0.0"

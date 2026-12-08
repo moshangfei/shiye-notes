@@ -272,7 +272,7 @@
     }
     .cap-meta { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
     .book-more-dot {
-      position: absolute; top: 5px; right: 5px; width: 22px; height: 22px;
+      position: absolute; top: 5px; right: 5px; width: 22px; height: 22px; z-index: 4;
       border: none; border-radius: 99px; background: rgba(255,255,255,0.78);
       color: #18181b; font-size: 12px; cursor: pointer; opacity: 0;
       display: flex; align-items: center; justify-content: center;
@@ -644,6 +644,18 @@
         reminder: { label: '生活提醒', tag: '提醒', icon: '🔔' },
         vocab: { label: '英语本', tag: '英语', icon: '🔤' },
       };
+      const EXTRA_COVER_COLORS = [
+        '#1d4ed8', '#0f766e', '#b45309', '#be123c', '#6d28d9', '#374151', '#047857',
+      ];
+      function hexIsDark(hex) {
+        const m = String(hex || '').replace('#', '');
+        if (m.length !== 6) return false;
+        const r = parseInt(m.slice(0, 2), 16);
+        const g = parseInt(m.slice(2, 4), 16);
+        const b = parseInt(m.slice(4, 6), 16);
+        return (r * 299 + g * 587 + b * 114) / 1000 < 145;
+      }
+
       const COVER_THEMES = [
         { id: 'white', bg: '#ffffff', text: '#18181b' },
         { id: 'slate', bg: '#27272a', text: '#fafafa' },
@@ -942,12 +954,21 @@
           slot.className = 'book-slot';
           const meta = BOOK_TYPES[book.type] || BOOK_TYPES.note;
           const typeSvg = TYPE_SVGS[book.type] || '';
+          const hasImg = !!book.coverImg;
+          const customBg = !hasImg && book.customColor ? book.customColor : '';
+          const customDark = customBg ? hexIsDark(customBg) : false;
+          const coverStyle = hasImg
+            ? `background:url(${book.coverImg}) center/cover no-repeat;color:#ffffff;`
+            : (customBg ? `background:${customBg};color:${customDark ? '#fafafa' : '#18181b'};` : '');
+          const coverClass = (hasImg || customBg) ? 'book-cover' : `book-cover c-${book.theme || 'white'}`;
+          const tagBg = (hasImg || customDark) ? 'rgba(255,255,255,0.2)' : '';
           slot.innerHTML = `
-            <div class="book-cover c-${book.theme || 'white'}">
-              <div class="spine"></div>
-              <div class="cover-inner">
-                <div class="cover-top">
-                  <span class="cover-tag">${esc(book.tag || meta.tag)}</span>
+            <div class="${coverClass}" style="${coverStyle}">
+              ${hasImg ? '<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0.22),rgba(0,0,0,0.58));pointer-events:none;"></div>' : ''}
+              <div class="spine" style="position:relative;z-index:1;"></div>
+              <div class="cover-inner" style="z-index:1;">
+                <div class="cover-top" style="${hasImg ? 'opacity:0.95;' : ''}">
+                  <span class="cover-tag" style="${tagBg ? `background:${tagBg};` : ''}">${esc(book.tag || meta.tag)}</span>
                   <span style="display:inline-flex;align-items:center;gap:3px;">${typeSvg}${book.pinned ? PIN_SVG : ''}</span>
                 </div>
                 <div>
@@ -956,7 +977,7 @@
                 </div>
               </div>
             </div>
-            <button class="book-more-dot" title="管理本子">···</button>
+            <button class="book-more-dot" title="管理本子" style="${hasImg ? 'background:rgba(0,0,0,0.35);color:#fff;' : ''}">···</button>
             <div class="cap-title">${esc(book.title)}</div>
             <div class="cap-meta">${bookCountLabel(book)} · ${fmtRel(book.updatedAt)}</div>
           `;
@@ -1025,8 +1046,26 @@
 
       function openBookForm(editBook) {
         let selType = editBook ? editBook.type : 'note';
-        let selTheme = editBook ? editBook.theme : 'white';
+        let selTheme = editBook ? (editBook.theme || 'white') : 'white';
+        let selCustomColor = editBook ? (editBook.customColor || '') : '';
+        let selCoverImg = editBook ? (editBook.coverImg || '') : '';
+        let draftTitle = editBook ? (editBook.title || '') : '';
+        let draftDesc = editBook ? (editBook.desc || '') : '';
+        let draftTag = editBook ? (editBook.tag || BOOK_TYPES[editBook.type].tag) : BOOK_TYPES.note.tag;
+        const syncDraft = (s) => {
+          if (!s) return;
+          const tEl = s.querySelector('#f-title');
+          const dEl = s.querySelector('#f-desc');
+          const gEl = s.querySelector('#f-tag');
+          if (tEl) draftTitle = tEl.value;
+          if (dEl) draftDesc = dEl.value;
+          if (gEl) draftTag = gEl.value;
+        };
         const renderSheet = () => {
+          const themeObj = COVER_THEMES.find((c) => c.id === selTheme) || COVER_THEMES[0];
+          const prevBg = selCoverImg ? `url(${selCoverImg}) center/cover no-repeat` : (selCustomColor || themeObj.bg);
+          const prevDark = !!selCoverImg || (selCustomColor ? hexIsDark(selCustomColor) : selTheme === 'slate');
+          const prevColor = prevDark ? '#ffffff' : themeObj.text;
           const typesHtml = editBook ? '' : `
             <div class="pill-row" style="padding:0 0 12px;">
               ${Object.entries(BOOK_TYPES).map(([k, v]) => `<button class="chip ${selType === k ? 'active' : ''}" data-t="${k}">${v.label}</button>`).join('')}
@@ -1035,11 +1074,44 @@
           openModal(`
             <div class="sheet-title"><span>${editBook ? '编辑本子' : '新建本子'}</span><button class="text-btn" id="cancel-f">取消</button></div>
             ${typesHtml}
-            <input class="inp" id="f-title" placeholder="本子名称（自命名）" value="${esc(editBook ? editBook.title : '')}" />
-            <input class="inp" id="f-desc" placeholder="本子备注（可选）" value="${esc(editBook ? editBook.desc : '')}" />
-            <div style="font-size:12.5px;margin-bottom:8px;">封面颜色</div>
-            <div style="display:flex;justify-content:space-between;margin-bottom:16px;">
-              ${COVER_THEMES.map((c) => `<button type="button" data-c="${c.id}" style="width:32px;height:32px;border-radius:99px;background:${c.bg};color:${c.text};border:${selTheme===c.id ? '2.5px solid var(--primary)' : '1px solid var(--border)'};cursor:pointer;">${selTheme===c.id ? '✓' : ''}</button>`).join('')}
+            <div style="display:flex;gap:12px;align-items:stretch;margin-bottom:12px;">
+              <div id="f-preview" style="width:74px;height:98px;border-radius:3px 9px 9px 3px;border:1px solid var(--border);background:${prevBg};color:${prevColor};display:flex;overflow:hidden;position:relative;flex-shrink:0;box-shadow:0 4px 10px rgba(0,0,0,0.08);">
+                ${selCoverImg ? '<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0.18),rgba(0,0,0,0.58));"></div>' : ''}
+                <div style="width:6px;background:rgba(0,0,0,0.12);position:relative;z-index:1;"></div>
+                <div style="flex:1;padding:7px 6px;display:flex;flex-direction:column;justify-content:space-between;position:relative;z-index:1;min-width:0;">
+                  <span style="font-size:8.5px;padding:1px 5px;border-radius:99px;background:${prevDark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.07)'};align-self:flex-start;">${esc((draftTag || BOOK_TYPES[selType].tag).slice(0, 6))}</span>
+                  <div style="font-size:10.5px;font-weight:500;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${esc(draftTitle.trim() || '未命名')}</div>
+                </div>
+              </div>
+              <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;">
+                <input class="inp" id="f-title" style="margin-bottom:0;" placeholder="本子名称（自命名）" value="${esc(draftTitle)}" />
+                <div style="display:flex;gap:8px;">
+                  <input class="inp" id="f-tag" style="margin-bottom:0;flex:1;" placeholder="封面角标" value="${esc(draftTag)}" />
+                  <input class="inp" id="f-desc" style="margin-bottom:0;flex:1.4;" placeholder="备注（可选）" value="${esc(draftDesc)}" />
+                </div>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <span style="font-size:12.5px;">封面背景与图片</span>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <input type="file" id="f-img-file" accept="image/*" style="display:none;" />
+                <button type="button" class="mini-btn" id="f-pick-img">${selCoverImg ? '更换图片' : '上传图片'}</button>
+                ${selCoverImg ? '<button type="button" class="mini-btn" id="f-clear-img" style="color:var(--danger);">清除图片</button>' : ''}
+              </div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+              ${COVER_THEMES.map((c) => {
+                const on = !selCoverImg && !selCustomColor && selTheme === c.id;
+                return `<button type="button" data-c="${c.id}" style="width:30px;height:30px;border-radius:99px;background:${c.bg};color:${c.text};border:${on ? '2.5px solid var(--primary)' : '1px solid var(--border)'};cursor:pointer;">${on ? '✓' : ''}</button>`;
+              }).join('')}
+              ${EXTRA_COVER_COLORS.map((hex) => {
+                const on = !selCoverImg && selCustomColor.toLowerCase() === hex;
+                return `<button type="button" data-cc="${hex}" style="width:30px;height:30px;border-radius:99px;background:${hex};color:#ffffff;border:${on ? '2.5px solid var(--primary)' : '1px solid var(--border)'};cursor:pointer;">${on ? '✓' : ''}</button>`;
+              }).join('')}
+              <label title="自定义调色" style="width:30px;height:30px;border-radius:99px;border:1px dashed var(--border);display:inline-flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer;background:conic-gradient(#ef4444,#eab308,#22c55e,#3b82f6,#a855f7,#ef4444);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,0.6);">
+                +
+                <input type="color" id="f-color-input" value="${selCustomColor || '#2563eb'}" style="position:absolute;opacity:0;width:0;height:0;" />
+              </label>
             </div>
             ${editBook && editBook.type === 'vault' ? `
               <div style="border-top:1px solid var(--border);padding-top:12px;margin-bottom:14px;">
@@ -1054,7 +1126,7 @@
                 </div>
               </div>
             ` : ''}
-            <button class="btn-primary" id="submit-f">${editBook ? '保存' : '创建' + BOOK_TYPES[selType].label}</button>
+            <button class="btn-primary" id="submit-f">${editBook ? '保存封面与信息' : '创建' + BOOK_TYPES[selType].label}</button>
             ${editBook ? `<div style="margin-top:14px;text-align:center;"><button id="f-del" type="button" style="border:none;background:transparent;color:var(--danger);opacity:0.75;font-size:11.5px;padding:4px 10px;cursor:pointer;">删除本子</button></div>` : ''}
           `, (s) => {
             s.querySelector('#cancel-f').onclick = closeModal;
@@ -1062,6 +1134,7 @@
               s.querySelector('#f-del').onclick = () => openConfirmDeleteBook(editBook);
               if (editBook.type === 'vault') {
                 s.querySelectorAll('[data-vscheme]').forEach((b) => b.onclick = () => {
+                  syncDraft(s);
                   state.vaultClassic = b.dataset.vscheme === '1';
                   save();
                   renderSheet();
@@ -1070,24 +1143,70 @@
               }
             }
             s.querySelectorAll('[data-t]').forEach((btn) => btn.onclick = () => {
+              syncDraft(s);
+              const oldDefaultTag = BOOK_TYPES[selType].tag;
               selType = btn.dataset.t;
+              if (!draftTag.trim() || draftTag.trim() === oldDefaultTag) draftTag = BOOK_TYPES[selType].tag;
               const defColor = { note:'white', ledger:'amber', vault:'slate', account:'violet', reminder:'rose', vocab:'teal' };
               selTheme = defColor[selType] || 'white';
+              selCustomColor = '';
               renderSheet();
             });
             s.querySelectorAll('[data-c]').forEach((btn) => btn.onclick = () => {
+              syncDraft(s);
               selTheme = btn.dataset.c;
+              selCustomColor = '';
+              selCoverImg = '';
               renderSheet();
             });
+            s.querySelectorAll('[data-cc]').forEach((btn) => btn.onclick = () => {
+              syncDraft(s);
+              selCustomColor = btn.dataset.cc;
+              selCoverImg = '';
+              renderSheet();
+            });
+            const cpInput = s.querySelector('#f-color-input');
+            if (cpInput) {
+              cpInput.onchange = () => {
+                syncDraft(s);
+                selCustomColor = cpInput.value;
+                selCoverImg = '';
+                renderSheet();
+              };
+            }
+            const imgInput = s.querySelector('#f-img-file');
+            s.querySelector('#f-pick-img').onclick = () => imgInput.click();
+            imgInput.onchange = () => {
+              const file = imgInput.files && imgInput.files[0];
+              if (!file) return;
+              const reader = new FileReader();
+              reader.onload = async () => {
+                try {
+                  syncDraft(s);
+                  selCoverImg = await compressImageForNote(String(reader.result || ''), 600);
+                  selCustomColor = '';
+                  renderSheet();
+                } catch { toast('图片读取失败'); }
+              };
+              reader.readAsDataURL(file);
+            };
+            const clearImgBtn = s.querySelector('#f-clear-img');
+            if (clearImgBtn) {
+              clearImgBtn.onclick = () => { syncDraft(s); selCoverImg = ''; renderSheet(); };
+            }
             s.querySelector('#submit-f').onclick = () => {
               const title = s.querySelector('#f-title').value.trim();
               const desc = s.querySelector('#f-desc').value.trim();
+              const tag = s.querySelector('#f-tag').value.trim() || BOOK_TYPES[selType].tag;
               if (!title) return toast('请输入本子名称');
               if (editBook) {
-                editBook.title = title; editBook.desc = desc; editBook.theme = selTheme; editBook.updatedAt = Date.now();
+                editBook.title = title; editBook.desc = desc; editBook.tag = tag;
+                editBook.theme = selTheme; editBook.customColor = selCustomColor || '';
+                editBook.coverImg = selCoverImg || ''; editBook.updatedAt = Date.now();
               } else {
                 state.notebooks.unshift({
-                  id: uid(), type: selType, title, tag: BOOK_TYPES[selType].tag, desc, theme: selTheme,
+                  id: uid(), type: selType, title, tag, desc, theme: selTheme,
+                  customColor: selCustomColor || '', coverImg: selCoverImg || '',
                   pinned: false, updatedAt: Date.now(), notes: [], ledger: [], secrets: [], accounts: [], reminders: [], vocab: []
                 });
               }
@@ -1125,6 +1244,7 @@
       const SVG_CHECK = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>';
       const SVG_SHARE = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>';
       const SVG_CHECKLIST = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 2 2 4-4"/><path d="M13 7h8"/><path d="m3 17 2 2 4-4"/><path d="M13 17h8"/></svg>';
+      const SVG_PLUS = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
 
       function cleanNoteOcrText(raw) {
         return (raw || '')
@@ -1777,12 +1897,13 @@
               <button class="icon-btn" id="nb-ocr" title="拍照识图记笔记" style="width:auto;padding:0 10px;gap:5px;font-size:12.5px;font-weight:500;">${SVG_SCAN}<span>识图</span></button>
               <button class="icon-btn" id="sub-share" title="导出 / 分享本册">${SVG_SHARE}</button>
               <button class="icon-btn" id="sub-select" title="批量管理" style="${selecting ? 'color:var(--accent);background:var(--subtle);border-radius:8px;' : ''}">${SVG_CHECKLIST}</button>
+              ${selecting ? '' : `<button class="icon-btn" id="nb-add" title="新建笔记">${SVG_PLUS}</button>`}
               <button class="icon-btn" id="sub-edit" title="设置封面">${SVG_GEAR}</button>
             </div>
           </div>
           <div class="main-scroll">
             <div class="card-list" id="nb-notes">
-              ${notes.length === 0 ? '<div style="text-align:center;color:var(--muted);padding:60px 0;">暂无笔记，点击右下角 + 写一条，或右上角“识图”扫书页</div>' : notes.map((n) => `
+              ${notes.length === 0 ? '<div style="text-align:center;color:var(--muted);padding:60px 0;">暂无笔记，点击右上角 + 写一条，或点“识图”扫书页</div>' : notes.map((n) => `
                 <div class="card" data-nid="${n.id}" style="cursor:pointer;display:flex;align-items:flex-start;gap:10px;">
                   ${selecting ? `<button class="sel-chk ${sel.has(n.id) ? 'on' : ''}" style="margin-top:2px;">${sel.has(n.id) ? SVG_CHECK : ''}</button>` : ''}
                   <div style="flex:1;min-width:0;">
@@ -1797,7 +1918,7 @@
               `).join('')}
             </div>
           </div>
-          ${selecting ? renderBatchBarHtml(sel, allIds) : '<button class="fab in-sub" id="nb-add">+</button>'}
+          ${selecting ? renderBatchBarHtml(sel, allIds) : ''}
         `;
         sub.querySelector('#sub-back').onclick = closeSubPage;
         sub.querySelector('#sub-edit').onclick = () => openBookForm(book);
@@ -1994,6 +2115,7 @@
             <div class="appbar-actions">
               <button class="icon-btn" id="sub-share" title="导出 / 分享密钥本">${SVG_SHARE}</button>
               <button class="icon-btn" id="sub-select" title="批量勾选删除或复制" style="${selecting ? 'color:var(--accent);background:var(--subtle);border-radius:8px;' : ''}">${SVG_CHECKLIST}</button>
+              ${selecting ? '' : `<button class="icon-btn" id="v-add" title="添加密钥">${SVG_PLUS}</button>`}
               <button class="icon-btn" id="sub-edit">${SVG_GEAR}</button>
             </div>
           </div>
@@ -2011,7 +2133,7 @@
                 <div class="v-col-chk">已用</div>
                 <div class="v-col-more">···</div>
               </div>
-              ${list.length === 0 ? '<div style="padding:28px;text-align:center;color:var(--muted);font-size:13px;">暂无记录</div>' : list.map((s) => `
+              ${list.length === 0 ? '<div style="padding:36px 20px;text-align:center;color:var(--muted);font-size:13px;">暂无记录，点击右上角 + 添加密钥</div>' : list.map((s) => `
                 <div class="vault-row" data-vrow="${s.id}" style="${selecting ? 'cursor:pointer;' : ''}">
                   ${selecting ? `<div style="width:28px;display:flex;align-items:center;"><button class="sel-chk ${sel.has(s.id) ? 'on' : ''}">${sel.has(s.id) ? SVG_CHECK : ''}</button></div>` : ''}
                   <div class="v-col-sec">
@@ -2025,7 +2147,7 @@
               `).join('')}
             </div>
           </div>
-          ${selecting ? renderBatchBarHtml(sel, allIds) : '<button class="fab in-sub" id="v-add">+</button>'}
+          ${selecting ? renderBatchBarHtml(sel, allIds) : ''}
         `;
         sub.querySelector('#sub-back').onclick = closeSubPage;
         sub.querySelector('#sub-edit').onclick = () => openBookForm(book);
@@ -2137,13 +2259,14 @@
             <div class="appbar-actions">
               <button class="icon-btn" id="sub-share" title="导出 / 分享账号本">${SVG_SHARE}</button>
               <button class="icon-btn" id="sub-select" title="批量勾选删除或复制" style="${selecting ? 'color:var(--accent);background:var(--subtle);border-radius:8px;' : ''}">${SVG_CHECKLIST}</button>
+              ${selecting ? '' : `<button class="icon-btn" id="acc-add" title="添加账号">${SVG_PLUS}</button>`}
               <button class="icon-btn" id="sub-edit">${SVG_GEAR}</button>
             </div>
           </div>
           <div class="search-wrap"><input class="search-input" id="acc-q" placeholder="搜索软件名或网址..." value="${esc(query)}" /></div>
           <div class="main-scroll">
             <div class="card-list">
-              ${groups.length === 0 ? '<div style="text-align:center;color:var(--muted);padding:48px 0;">暂无账号，点击右下角 + 添加</div>' : groups.map((g) => `
+              ${groups.length === 0 ? '<div style="text-align:center;color:var(--muted);padding:48px 0;">暂无账号，点击右上角 + 添加</div>' : groups.map((g) => `
                 <div class="acc-card">
                   <div class="acc-head" data-grp-toggle="${g.id}" style="${selecting ? 'cursor:pointer;' : ''}">
                     <span style="font-size:13.5px;font-weight:600;">${esc(g.siteUrl ? `${g.platform} · ${g.siteUrl}` : g.platform)}</span>
@@ -2168,7 +2291,7 @@
               `).join('')}
             </div>
           </div>
-          ${selecting ? renderBatchBarHtml(sel, allIds) : '<button class="fab in-sub" id="acc-add">+</button>'}
+          ${selecting ? renderBatchBarHtml(sel, allIds) : ''}
         `;
         sub.querySelector('#sub-back').onclick = closeSubPage;
         sub.querySelector('#sub-edit').onclick = () => openBookForm(book);
@@ -2307,6 +2430,7 @@
             <div class="appbar-actions">
               <button class="icon-btn" id="sub-share" title="导出 / 分享账单">${SVG_SHARE}</button>
               <button class="icon-btn" id="sub-select" title="批量管理" style="${selecting ? 'color:var(--accent);background:var(--subtle);border-radius:8px;' : ''}">${SVG_CHECKLIST}</button>
+              ${selecting ? '' : `<button class="icon-btn" id="led-add" title="记一笔">${SVG_PLUS}</button>`}
               <button class="icon-btn" id="sub-edit">${SVG_GEAR}</button>
             </div>
           </div>
@@ -2319,7 +2443,7 @@
           </div>
           <div class="main-scroll">
             <div class="card-list">
-              ${entries.length === 0 ? '<div style="text-align:center;color:var(--muted);padding:48px 0;">暂无流水记录</div>' : entries.map((e) => `
+              ${entries.length === 0 ? '<div style="text-align:center;color:var(--muted);padding:48px 0;">暂无流水记录，点击右上角 + 记一笔</div>' : entries.map((e) => `
                 <div class="card" data-lrow="${e.id}" style="display:flex;align-items:center;gap:10px;${selecting ? 'cursor:pointer;' : ''}">
                   ${selecting ? `<button class="sel-chk ${sel.has(e.id) ? 'on' : ''}">${sel.has(e.id) ? SVG_CHECK : ''}</button>` : ''}
                   <span class="mini-btn">${esc(e.category)}</span>
@@ -2333,7 +2457,7 @@
               `).join('')}
             </div>
           </div>
-          ${selecting ? renderBatchBarHtml(sel, allIds) : '<button class="fab fab-extended in-sub" id="led-add">+ 记一笔</button>'}
+          ${selecting ? renderBatchBarHtml(sel, allIds) : ''}
         `;
         sub.querySelector('#sub-back').onclick = closeSubPage;
         sub.querySelector('#sub-edit').onclick = () => openBookForm(book);
@@ -2427,6 +2551,7 @@
             <div class="appbar-actions">
               <button class="icon-btn" id="sub-share" title="导出 / 分享提醒">${SVG_SHARE}</button>
               <button class="icon-btn" id="sub-select" title="批量管理" style="${selecting ? 'color:var(--accent);background:var(--subtle);border-radius:8px;' : ''}">${SVG_CHECKLIST}</button>
+              ${selecting ? '' : `<button class="icon-btn" id="rem-add" title="添加提醒">${SVG_PLUS}</button>`}
               <button class="icon-btn" id="sub-edit">${SVG_GEAR}</button>
             </div>
           </div>
@@ -2437,7 +2562,7 @@
           </div>
           <div class="main-scroll">
             <div class="card-list">
-              ${list.map((r) => {
+              ${list.length === 0 ? '<div style="text-align:center;color:var(--muted);padding:48px 0;">暂无提醒，点击右上角 + 添加</div>' : list.map((r) => {
                 const done = isDoneThisPeriod(r);
                 return `
                   <div class="card" data-rrow="${r.id}" style="display:flex;align-items:center;gap:8px;${selecting ? 'cursor:pointer;' : ''}">
@@ -2452,7 +2577,7 @@
               }).join('')}
             </div>
           </div>
-          ${selecting ? renderBatchBarHtml(sel, allIds) : '<button class="fab in-sub" id="rem-add">+</button>'}
+          ${selecting ? renderBatchBarHtml(sel, allIds) : ''}
         `;
         sub.querySelector('#sub-back').onclick = closeSubPage;
         sub.querySelector('#sub-edit').onclick = () => openBookForm(book);
@@ -2602,6 +2727,7 @@
               <button class="icon-btn" id="voc-ocr" title="拍照识图录入单词" style="width:auto;padding:0 8px;gap:4px;font-size:12px;">${SVG_SCAN}<span>识图</span></button>
               <button class="icon-btn" id="sub-share" title="导出 / 分享英语本">${SVG_SHARE}</button>
               <button class="icon-btn" id="sub-select" title="批量管理" style="${selecting ? 'color:var(--accent);background:var(--subtle);border-radius:8px;' : ''}">${SVG_CHECKLIST}</button>
+              ${selecting ? '' : `<button class="icon-btn" id="voc-add" title="添加词条">${SVG_PLUS}</button>`}
               <button class="icon-btn" id="sub-edit" title="编辑本子">${SVG_GEAR}</button>
             </div>
           </div>
@@ -2636,7 +2762,7 @@
               `).join('')}
             </div>
           </div>
-          ${selecting ? renderBatchBarHtml(sel, allIds) : '<button class="fab in-sub" id="voc-add">+</button>'}
+          ${selecting ? renderBatchBarHtml(sel, allIds) : ''}
         `;
 
         sub.querySelector('#sub-back').onclick = closeSubPage;
@@ -3391,7 +3517,10 @@
         const hasWeekendCols = colMap.has(6) || colMap.has(7);
         const totalCols = hasWeekendCols ? 7 : 5;
         const leftColX = colMap.size >= 2 ? Math.min(...colMap.values()) : imgW * 0.16;
-        const axisRight = Math.max(imgW * 0.08, leftColX - (imgW - leftColX) / (totalCols * 2));
+        let axisRight = Math.max(imgW * 0.08, leftColX - (imgW - leftColX) / (totalCols * 2));
+        rawWords.filter((w) => w.cx < leftColX && timeLikeRe.test(w.text)).forEach((w) => {
+          if (w.x1 + 2 > axisRight && w.x1 < leftColX) axisRight = w.x1 + 2;
+        });
         const bodyColW = (imgW - axisRight) / totalCols;
 
         let gridTop = headerBottom;
@@ -3435,14 +3564,19 @@
           return Math.min(maxSec, Math.max(1, Math.floor((y - gridTop) / estRowH) + 1));
         };
 
-        // 按列分桶后再同列水平合并，彻底杜绝跨列串课
+        // 按列分桶后再同列水平合并，彻底杜绝跨列串课与左轴时间前缀粘连
         const byCol = new Map();
         rawWords.forEach((w) => {
-          if (w.cy < gridTop + 1 || w.cx <= axisRight * 0.94) return;
-          if (dateLikeRe.test(w.text) || timeLikeRe.test(w.text) || chromeRe.test(w.text)) return;
-          const wd = findWeekday(w.cx);
+          const cleaned = w.text.replace(/^\d{1,2}[:：]\d{2}/, '').replace(/\d{1,2}[:：]\d{2}$/, '').trim();
+          if (!cleaned) return;
+          const adjX0 = (cleaned.length < w.text.length && w.x0 < axisRight) ? Math.max(w.x0, axisRight + 1) : w.x0;
+          const adjCx = (adjX0 + w.x1) / 2;
+          if (w.cy < gridTop + 1 || adjCx <= axisRight) return;
+          if (w.x1 - adjX0 > bodyColW * 1.35) return;
+          if (dateLikeRe.test(cleaned) || timeLikeRe.test(cleaned) || chromeRe.test(cleaned)) return;
+          const wd = findWeekday(adjCx);
           if (!byCol.has(wd)) byCol.set(wd, []);
-          byCol.get(wd).push(w);
+          byCol.get(wd).push({ ...w, x0: adjX0, cx: adjCx, text: cleaned });
         });
 
         const segments = [];
@@ -3957,7 +4091,7 @@
                 <div style="font-size:14px;font-weight:600;">书架笔记</div>
                 <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">所有数据仅保存于本地浏览器</div>
               </div>
-              <span style="font-size:12.5px;color:var(--muted);">v1.0.1</span>
+              <span style="font-size:12.5px;color:var(--muted);">v1.0.3</span>
             </div>
           </div>
         `;
