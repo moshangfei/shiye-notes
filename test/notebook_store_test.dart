@@ -12,6 +12,7 @@ import 'package:shiye_notes/services/notebook_store.dart';
 import 'package:shiye_notes/services/office_export_service.dart';
 import 'package:shiye_notes/services/schedule_ocr_service.dart';
 import 'package:shiye_notes/services/vocab_lookup_service.dart';
+import 'package:shiye_notes/widgets/notebook_form_sheet.dart';
 
 void main() {
   setUp(() {
@@ -469,5 +470,144 @@ void main() {
     final res = await VocabLookupService.lookup('many');
     expect(res.phonetic, isNotEmpty);
     expect(res.meaning, contains('许多'));
+  });
+
+  test('Custom notebook cover image, color and tag persist via applyNotebookFormResult and JSON', () async {
+    final store = NotebookStore();
+    await store.init();
+
+    await applyNotebookFormResult(
+      store,
+      const NotebookFormResult(
+        type: NotebookType.vault,
+        title: '自定义封面本',
+        desc: '含封面图片与颜色',
+        coverTag: '私密',
+        coverTheme: BookCoverTheme.slate,
+        customColorValue: 0xFF1D4ED8,
+        coverImagePath: '/mock/path/cover.jpg',
+      ),
+    );
+
+    final created = store.visibleNotebooks.first;
+    expect(created.tag, '私密');
+    expect(created.customColorValue, 0xFF1D4ED8);
+    expect(created.coverImagePath, '/mock/path/cover.jpg');
+
+    final decoded = Notebook.fromJson(created.toJson());
+    expect(decoded.tag, '私密');
+    expect(decoded.customColorValue, 0xFF1D4ED8);
+    expect(decoded.coverImagePath, '/mock/path/cover.jpg');
+
+    await applyNotebookFormResult(
+      store,
+      const NotebookFormResult(
+        type: NotebookType.vault,
+        title: '自定义封面本',
+        desc: '',
+        coverTag: '密钥',
+        coverTheme: BookCoverTheme.blue,
+        customColorValue: null,
+        coverImagePath: '',
+      ),
+      existing: created,
+    );
+    final updated = store.findNotebookById(created.id)!;
+    expect(updated.customColorValue, isNull);
+    expect(updated.coverImagePath, isEmpty);
+    expect(updated.coverTheme, BookCoverTheme.blue);
+  });
+
+  test('ScheduleGridOcrParser isolates 460x1024 zfjwxt timetable with merged header line and glued 10:15 left axis', () {
+    // 复现用户 460x1024 课表截图场景：合行表头 + 左轴 HH:MM 粘连 + 紧密相邻第 1-3 列 + 第 3 列 7-8 节无机非金属材料
+    final mergedHeaderLine = const OcrTextLine(
+      text: '周一 周二 周三 周四 周五 周六 周日',
+      box: Rect.fromLTWH(64, 232, 386, 20),
+    );
+    final elements = <OcrTextLine>[
+      const OcrTextLine(text: '周一', box: Rect.fromLTWH(72, 232, 32, 18)),
+      const OcrTextLine(text: '周二', box: Rect.fromLTWH(128, 232, 32, 18)),
+      const OcrTextLine(text: '周三', box: Rect.fromLTWH(184, 232, 32, 18)),
+      const OcrTextLine(text: '周四', box: Rect.fromLTWH(240, 232, 32, 18)),
+      const OcrTextLine(text: '周五', box: Rect.fromLTWH(296, 232, 32, 18)),
+      const OcrTextLine(text: '周六', box: Rect.fromLTWH(352, 232, 32, 18)),
+      const OcrTextLine(text: '周日', box: Rect.fromLTWH(408, 232, 32, 18)),
+      const OcrTextLine(text: '12-07', box: Rect.fromLTWH(70, 264, 36, 14)),
+      const OcrTextLine(text: '12-08', box: Rect.fromLTWH(126, 264, 36, 14)),
+      const OcrTextLine(text: '12-09', box: Rect.fromLTWH(182, 264, 36, 14)),
+      // 左轴：节次 + 下面对应时刻（每节高度 ~58px，行1从 y=288 开始）
+      for (var s = 1; s <= 12; s++) ...[
+        OcrTextLine(text: '$s', box: Rect.fromLTWH(24, 294.0 + (s - 1) * 58, 16, 14)),
+        OcrTextLine(
+          text: const [
+            '08:10', '09:00', '10:15', '11:05', '14:00', '14:50',
+            '15:50', '16:40', '17:30', '19:00', '19:50', '20:40',
+          ][s - 1],
+          box: Rect.fromLTWH(16, 318.0 + (s - 1) * 58, 38, 13),
+        ),
+      ],
+      // 周一 1-2 节
+      const OcrTextLine(text: '专业英', box: Rect.fromLTWH(64, 296, 46, 15)),
+      const OcrTextLine(text: '语', box: Rect.fromLTWH(78, 314, 18, 15)),
+      const OcrTextLine(text: '主A405', box: Rect.fromLTWH(62, 336, 50, 14)),
+      // 周二 1-2 节
+      const OcrTextLine(text: '冶金原', box: Rect.fromLTWH(120, 296, 46, 15)),
+      const OcrTextLine(text: '理', box: Rect.fromLTWH(134, 314, 18, 15)),
+      const OcrTextLine(text: '主A401', box: Rect.fromLTWH(118, 336, 50, 14)),
+      // 周三 1-2 节
+      const OcrTextLine(text: '电化学', box: Rect.fromLTWH(176, 296, 46, 15)),
+      const OcrTextLine(text: '原理与', box: Rect.fromLTWH(176, 314, 46, 15)),
+      const OcrTextLine(text: '测试技', box: Rect.fromLTWH(176, 332, 46, 15)),
+      const OcrTextLine(text: '术', box: Rect.fromLTWH(190, 350, 18, 15)),
+      const OcrTextLine(text: '主A407', box: Rect.fromLTWH(174, 370, 50, 14)),
+      // 周一 3-4 节（模拟左轴 10:15 粘连到索与科）
+      const OcrTextLine(text: '文献检', box: Rect.fromLTWH(64, 412, 46, 15)),
+      const OcrTextLine(text: '10:15索与科', box: Rect.fromLTWH(16, 430, 96, 15)),
+      const OcrTextLine(text: '技论文', box: Rect.fromLTWH(64, 448, 46, 15)),
+      const OcrTextLine(text: '写作', box: Rect.fromLTWH(70, 466, 34, 15)),
+      const OcrTextLine(text: '主A401', box: Rect.fromLTWH(62, 486, 50, 14)),
+      // 周二 3-4 节
+      const OcrTextLine(text: '材料热', box: Rect.fromLTWH(120, 412, 46, 15)),
+      const OcrTextLine(text: '力学', box: Rect.fromLTWH(126, 430, 34, 15)),
+      const OcrTextLine(text: '主A403', box: Rect.fromLTWH(118, 450, 50, 14)),
+      // 周四 5-6 节
+      const OcrTextLine(text: '材料物', box: Rect.fromLTWH(232, 528, 46, 15)),
+      const OcrTextLine(text: '理学', box: Rect.fromLTWH(238, 546, 34, 15)),
+      const OcrTextLine(text: '主A401', box: Rect.fromLTWH(230, 566, 50, 14)),
+      // 周三 7-8 节：无机非金属材料
+      const OcrTextLine(text: '无机非', box: Rect.fromLTWH(176, 644, 46, 15)),
+      const OcrTextLine(text: '金属材', box: Rect.fromLTWH(176, 662, 46, 15)),
+      const OcrTextLine(text: '料', box: Rect.fromLTWH(190, 680, 18, 15)),
+      const OcrTextLine(text: '主A401', box: Rect.fromLTWH(174, 700, 50, 14)),
+    ];
+
+    var seq = 0;
+    final parsed = ScheduleGridOcrParser.parse(
+      lines: [mergedHeaderLine, ...elements],
+      elements: elements,
+      imageWidth: 460,
+      imageHeight: 1024,
+      nextId: () => 's_${++seq}',
+    );
+
+    expect(parsed.any((c) => c.name.contains('10:15')), isFalse);
+    expect(parsed.length, 7);
+
+    CourseItem byName(String n) => parsed.firstWhere((c) => c.name == n);
+    expect(byName('专业英语').weekday, 1);
+    expect(byName('专业英语').startSection, 1);
+    expect(byName('专业英语').location, '主A405');
+    expect(byName('文献检索与科技论文写作').weekday, 1);
+    expect(byName('文献检索与科技论文写作').startSection, 3);
+    expect(byName('冶金原理').weekday, 2);
+    expect(byName('冶金原理').location, '主A401');
+    expect(byName('材料热力学').weekday, 2);
+    expect(byName('材料热力学').location, '主A403');
+    expect(byName('电化学原理与测试技术').weekday, 3);
+    expect(byName('电化学原理与测试技术').location, '主A407');
+    expect(byName('无机非金属材料').weekday, 3);
+    expect(byName('无机非金属材料').startSection, 7);
+    expect(byName('材料物理学').weekday, 4);
+    expect(byName('材料物理学').startSection, 5);
   });
 }
