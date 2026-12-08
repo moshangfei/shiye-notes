@@ -585,8 +585,10 @@
         </div>
         <div style="padding:2px 14px 10px;">
           <div class="card" style="padding:8px;display:flex;gap:6px;align-items:center;">
-            <input id="todo-title-inp" style="flex:1;min-width:0;border:none;background:var(--subtle);border-radius:8px;padding:8px 10px;outline:none;font-size:13px;" placeholder="输入作业或待办..." />
-            <input id="todo-due-inp" style="width:76px;border:none;background:var(--subtle);border-radius:8px;padding:8px 8px;outline:none;font-size:12px;" placeholder="截止时间" />
+            <input id="todo-title-inp" style="flex:1;min-width:0;border:none;background:var(--subtle);border-radius:8px;padding:8px 10px;outline:none;font-size:13px;" placeholder="输入待办，右侧图标可选时间..." />
+            <button id="todo-time-trigger" class="icon-btn" title="选择截止与提醒时间" aria-label="选择截止与提醒时间" style="width:32px;height:32px;border-radius:8px;background:var(--subtle);flex-shrink:0;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+            </button>
             <button id="add-todo-btn" class="mini-btn" style="background:var(--primary);color:var(--on-primary);padding:8px 12px;border-radius:8px;flex-shrink:0;">添加</button>
           </div>
         </div>
@@ -2717,8 +2719,63 @@
           });
         });
 
+        const VOCAB_CORE = {
+          many: ['/ˈmeni/', 'det./adj. 许多的；pron. 许多人或物'],
+          much: ['/mʌtʃ/', 'det./adv. 许多，大量'],
+          more: ['/mɔːr/', 'det./adv. 更多；更加'],
+          most: ['/məʊst/', 'det./adv. 最多；极其'],
+          substantial: ['/səbˈstænʃl/', 'adj. 大量的；实质性的'],
+          inevitably: ['/ɪnˈevɪtəbli/', 'adv. 不可避免地；必然地'],
+          efficient: ['/ɪˈfɪʃnt/', 'adj. 高效的；有能力的'],
+          significant: ['/sɪɡˈnɪfɪkənt/', 'adj. 显著的；重要的'],
+          essential: ['/ɪˈsenʃl/', 'adj. 必不可少的；本质的'],
+          potential: ['/pəˈtenʃl/', 'adj. 潜在的；n. 潜力'],
+          available: ['/əˈveɪləbl/', 'adj. 可获得的；有空的'],
+          improve: ['/ɪmˈpruːv/', 'v. 改善；提高'],
+          research: ['/rɪˈsɜːtʃ/', 'n./v. 研究；调查'],
+          practice: ['/ˈpræktɪs/', 'n./v. 练习；实践'],
+          important: ['/ɪmˈpɔːtnt/', 'adj. 重要的'],
+          different: ['/ˈdɪfrənt/', 'adj. 不同的'],
+          environment: ['/ɪnˈvaɪrənmənt/', 'n. 环境'],
+          technology: ['/tekˈnɒlədʒi/', 'n. 技术；科技'],
+          opportunity: ['/ˌɒpəˈtjuːnəti/', 'n. 机会；时机'],
+          understand: ['/ˌʌndəˈstænd/', 'v. 理解；明白'],
+        };
+
+        async function lookupEnglishAuto(raw) {
+          const q = String(raw || '').trim();
+          if (!q) return { phonetic: '', zh: '' };
+          const hit = VOCAB_CORE[q.toLowerCase()];
+          let phonetic = hit ? hit[0] : '';
+          let zh = hit ? hit[1] : '';
+          if (!phonetic && !/\s/.test(q)) {
+            try {
+              const resp = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(q)}`);
+              if (resp.ok) {
+                const arr = await resp.json();
+                const entry = arr && arr[0];
+                const ph = (entry && (entry.phonetic || (entry.phonetics || []).find((p) => p && p.text)?.text)) || '';
+                if (ph) phonetic = /^[\/\[].*[\/\]]$/.test(ph) ? ph : `/${ph}/`;
+              }
+            } catch {}
+          }
+          if (!zh) {
+            try {
+              const gResp = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-CN&dt=t&q=${encodeURIComponent(q)}`);
+              if (gResp.ok) {
+                const gd = await gResp.json();
+                const txt = Array.isArray(gd?.[0]) ? gd[0].map((c) => c?.[0] || '').join('').trim() : '';
+                if (txt) zh = txt;
+              }
+            } catch {}
+          }
+          return { phonetic, zh };
+        }
+
         const openAddVocab = () => {
           let tab = 'single';
+          let timer = null;
+          let lastQ = '';
           const renderAdd = () => openModal(`
             <div class="sheet-title"><span>添加英语词条</span><button class="text-btn" id="va-close">取消</button></div>
             <div class="pill-row" style="padding:0 0 10px;">
@@ -2726,43 +2783,68 @@
               <button class="chip ${tab==='batch'?'active':''}" data-vt="batch">多行批量导入</button>
             </div>
             ${tab === 'single' ? `
-              <input class="inp" id="va-en" placeholder="英文单词或例句（如 substantial）" />
-              <input class="inp" id="va-ph" placeholder="音标（可选，如 /səbˈstænʃl/）" />
-              <input class="inp" id="va-zh" placeholder="中文释义（如 adj. 大量的；实质性的）" />
-              <button class="btn-primary" id="va-save">添加到英语本</button>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+                <span style="font-size:12px;color:var(--muted);">英文单词 / 短句</span>
+                <button class="text-btn" id="va-auto-btn" style="font-size:12px;padding:2px 4px;">自动生成音标和中文</button>
+              </div>
+              <input class="inp" id="va-en" placeholder="填英文即可自动生成，如 many / substantial" />
+              <input class="inp" id="va-ph" placeholder="音标（留空则自动生成，如 /ˈmeni/）" />
+              <input class="inp" id="va-zh" placeholder="中文释义（留空则自动生成）" />
+              <button class="btn-primary" id="va-save">保存</button>
             ` : `
-              <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;">每行一条，支持「英文 | 音标 | 中文」或「英文 /音标/ 中文」：</div>
-              <textarea class="inp" id="va-batch" rows="5" placeholder="substantial | /səbˈstænʃl/ | adj. 大量的；实质性的&#10;inevitably | /ɪnˈevɪtəbli/ | adv. 不可避免地"></textarea>
-              <button class="btn-primary" id="va-save-batch">批量导入</button>
+              <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;">每行一条（只写英文也会自动补全音标与中文）：</div>
+              <textarea class="inp" id="va-batch" rows="5" placeholder="many&#10;substantial | /səbˈstænʃl/ | adj. 大量的；实质性的&#10;inevitably | /ɪnˈevɪtəbli/ | adv. 不可避免地"></textarea>
+              <button class="btn-primary" id="va-save-batch">批量导入并补全</button>
             `}
           `, (sh) => {
             sh.querySelector('#va-close').onclick = closeModal;
             sh.querySelectorAll('[data-vt]').forEach((b) => b.onclick = () => { tab = b.dataset.vt; renderAdd(); });
             if (tab === 'single') {
               const enEl = sh.querySelector('#va-en');
+              const phEl = sh.querySelector('#va-ph');
+              const zhEl = sh.querySelector('#va-zh');
+              const autoBtn = sh.querySelector('#va-auto-btn');
+              const runFill = async (force = false) => {
+                const q = enEl.value.trim();
+                if (!q || (!force && q === lastQ)) return;
+                lastQ = q;
+                autoBtn.textContent = '补全中...';
+                const res = await lookupEnglishAuto(q);
+                if (res.phonetic && (force || !phEl.value.trim())) phEl.value = res.phonetic;
+                if (res.zh && (force || !zhEl.value.trim())) zhEl.value = res.zh;
+                autoBtn.textContent = '自动生成音标和中文';
+              };
+              enEl.oninput = () => { clearTimeout(timer); timer = setTimeout(() => runFill(false), 450); };
+              autoBtn.onclick = () => runFill(true);
               setTimeout(() => enEl.focus(), 40);
-              sh.querySelector('#va-save').onclick = () => {
+              sh.querySelector('#va-save').onclick = async () => {
                 const en = enEl.value.trim();
                 if (!en) return toast('请输入英文单词或句子');
+                if (!phEl.value.trim() || !zhEl.value.trim()) await runFill(false);
                 book.vocab = book.vocab || [];
                 book.vocab.unshift({
                   id: uid(),
                   en,
-                  phonetic: sh.querySelector('#va-ph').value.trim(),
-                  zh: sh.querySelector('#va-zh').value.trim(),
+                  phonetic: phEl.value.trim(),
+                  zh: zhEl.value.trim(),
                 });
                 book.updatedAt = Date.now();
                 save(); closeModal(); renderVocabPage(book, opts);
               };
             } else {
-              sh.querySelector('#va-save-batch').onclick = () => {
+              sh.querySelector('#va-save-batch').onclick = async () => {
                 const parsed = parseVocabBatchLines(sh.querySelector('#va-batch').value);
                 if (!parsed.length) return toast('未识别到有效单词行');
+                const enriched = await Promise.all(parsed.map(async (item) => {
+                  if (item.phonetic && item.zh) return item;
+                  const res = await lookupEnglishAuto(item.en);
+                  return { ...item, phonetic: item.phonetic || res.phonetic, zh: item.zh || res.zh };
+                }));
                 book.vocab = book.vocab || [];
-                book.vocab.unshift(...parsed.reverse());
+                book.vocab.unshift(...enriched.reverse());
                 book.updatedAt = Date.now();
                 save(); closeModal(); renderVocabPage(book, opts);
-                toast(`已导入 ${parsed.length} 条单词`);
+                toast(`已导入 ${enriched.length} 条单词`);
               };
             }
           });
@@ -3280,25 +3362,10 @@
           }))
           .filter((w) => w.text.length > 0);
 
-        // 先按同一水平行 + 相近 X 间距把单个字词拼成单元格内短语（绝不跨列拼接）
-        rawWords.sort((a, b) => a.cy - b.cy || a.x0 - b.x0);
-        const maxWordGap = imgW * 0.045;
-        const segments = [];
-        rawWords.forEach((w) => {
-          const sameLine = segments.find(
-            (s) => Math.abs(s.cy - w.cy) < Math.max(14, imgH * 0.025) && (w.x0 - s.x1) >= -4 && (w.x0 - s.x1) <= maxWordGap
-          );
-          if (sameLine) {
-            sameLine.text += w.text;
-            sameLine.x1 = Math.max(sameLine.x1, w.x1);
-            sameLine.y0 = Math.min(sameLine.y0, w.y0);
-            sameLine.y1 = Math.max(sameLine.y1, w.y1);
-            sameLine.cx = (sameLine.x0 + sameLine.x1) / 2;
-            sameLine.cy = (sameLine.y0 + sameLine.y1) / 2;
-          } else {
-            segments.push({ ...w });
-          }
-        });
+        const dateLikeRe = /^(20\d{2}[-/\.])?\d{1,2}[-/\.]\d{1,2}(?:[/~-]\d{1,2}[-/\.]\d{1,2})?$|^\d{1,2}月\d{1,2}日?$/;
+        const timeLikeRe = /^\d{1,2}[:：]\d{2}$/;
+        const chromeRe = /^(教学管理.*|周课表|学期课表|其他课表|第\d+周.*|课表|星期|节次|\d{1,2}月)$/;
+        const locRe = /^[@＠]|[主教综理信文实图阶A-Za-z][A-Za-z]?-?\d{3,4}|^[A-Za-z]-?\d{3,4}|^\d{3,4}[A-Za-z]?$|教[A-Za-z]?\d|实验|报告厅|体育馆|操场|教学楼|信息楼|博学楼|理科楼|综合楼/;
 
         const dayTokens = [
           { wd: 1, re: /周一|星期一|^一$/ },
@@ -3311,12 +3378,12 @@
         ];
 
         const colMap = new Map();
-        let headerBottom = imgH * 0.1;
-        segments.filter((l) => l.cy < imgH * 0.22).forEach((l) => {
+        let headerBottom = imgH * 0.12;
+        rawWords.filter((w) => w.cy < imgH * 0.42).forEach((w) => {
           dayTokens.forEach((dt) => {
-            if (dt.re.test(l.text) && !colMap.has(dt.wd)) {
-              colMap.set(dt.wd, l.cx);
-              headerBottom = Math.max(headerBottom, l.y1 + 6);
+            if (dt.re.test(w.text) && !colMap.has(dt.wd)) {
+              colMap.set(dt.wd, w.cx);
+              headerBottom = Math.max(headerBottom, w.y1 + 2);
             }
           });
         });
@@ -3326,6 +3393,11 @@
         const leftColX = colMap.size >= 2 ? Math.min(...colMap.values()) : imgW * 0.16;
         const axisRight = Math.max(imgW * 0.08, leftColX - (imgW - leftColX) / (totalCols * 2));
         const bodyColW = (imgW - axisRight) / totalCols;
+
+        let gridTop = headerBottom;
+        rawWords.filter((w) => w.cx > axisRight && w.y0 >= headerBottom - 6 && w.y1 <= headerBottom + imgH * 0.09).forEach((w) => {
+          if (dateLikeRe.test(w.text) || chromeRe.test(w.text)) gridTop = Math.max(gridTop, w.y1 + 3);
+        });
 
         const findWeekday = (cx) => {
           if (colMap.size >= 3) {
@@ -3340,15 +3412,15 @@
         };
 
         const rowAnchors = [];
-        segments.filter((l) => l.cx < axisRight && l.cy > headerBottom).forEach((l) => {
-          const m = l.text.match(/^(\d{1,2})$/);
+        rawWords.filter((w) => w.cx < axisRight * 1.15 && w.cy > gridTop - 8).forEach((w) => {
+          const m = w.text.match(/^(\d{1,2})$/);
           if (m) {
             const sec = Number(m[1]);
-            if (sec >= 1 && sec <= 10) rowAnchors.push({ sec, cy: l.cy });
+            if (sec >= 1 && sec <= 12) rowAnchors.push({ sec, cy: w.cy });
           }
         });
-        const maxSec = Math.max(8, ...rowAnchors.map((r) => r.sec));
-        const bodyH = Math.max(100, imgH - headerBottom);
+        const maxSec = Math.min(12, Math.max(8, ...rowAnchors.map((r) => r.sec)));
+        const bodyH = Math.max(100, imgH - gridTop);
         const estRowH = bodyH / maxSec;
 
         const yToSection = (y) => {
@@ -3360,39 +3432,80 @@
             });
             return bestSec;
           }
-          return Math.min(10, Math.max(1, Math.floor((y - headerBottom) / estRowH) + 1));
+          return Math.min(maxSec, Math.max(1, Math.floor((y - gridTop) / estRowH) + 1));
         };
 
-        const bodySegments = segments
-          .filter((l) => l.y0 >= headerBottom && l.cx >= axisRight)
-          .map((l) => ({ ...l, wd: findWeekday(l.cx) }))
-          .sort((a, b) => a.wd - b.wd || a.y0 - b.y0);
+        // 按列分桶后再同列水平合并，彻底杜绝跨列串课
+        const byCol = new Map();
+        rawWords.forEach((w) => {
+          if (w.cy < gridTop + 1 || w.cx <= axisRight * 0.94) return;
+          if (dateLikeRe.test(w.text) || timeLikeRe.test(w.text) || chromeRe.test(w.text)) return;
+          const wd = findWeekday(w.cx);
+          if (!byCol.has(wd)) byCol.set(wd, []);
+          byCol.get(wd).push(w);
+        });
 
+        const segments = [];
+        byCol.forEach((arr, wd) => {
+          arr.sort((a, b) => a.cy - b.cy || a.x0 - b.x0);
+          const colSegs = [];
+          arr.forEach((w) => {
+            const sameLine = colSegs.find((s) => Math.abs(s.cy - w.cy) < Math.max(12, imgH * 0.018));
+            if (sameLine) {
+              sameLine.text += w.text;
+              sameLine.x1 = Math.max(sameLine.x1, w.x1);
+              sameLine.y0 = Math.min(sameLine.y0, w.y0);
+              sameLine.y1 = Math.max(sameLine.y1, w.y1);
+            } else {
+              colSegs.push({ ...w, wd });
+            }
+          });
+          colSegs.sort((a, b) => a.y0 - b.y0);
+          colSegs.forEach((s) => segments.push(s));
+        });
+
+        const isLocToken = (t) => !/^20\d{2}$/.test(t) && locRe.test(t);
         const cells = [];
-        bodySegments.forEach((l) => {
+        segments.forEach((l) => {
           const prev = cells[cells.length - 1];
-          if (prev && prev.wd === l.wd && (l.y0 - prev.y1) < estRowH * 0.9) {
+          const gap = prev ? (l.y0 - prev.y1) : Infinity;
+          const isLoc = isLocToken(l.text);
+          const merge = prev && prev.wd === l.wd && gap < estRowH * 0.72 && !(prev.hasLoc && !isLoc && gap > estRowH * 0.18);
+          if (merge) {
             prev.y1 = Math.max(prev.y1, l.y1);
+            prev.hasLoc = prev.hasLoc || isLoc;
             prev.texts.push(l.text);
           } else {
-            cells.push({ wd: l.wd, y0: l.y0, y1: l.y1, texts: [l.text] });
+            cells.push({ wd: l.wd, y0: l.y0, y1: l.y1, hasLoc: isLoc, texts: [l.text] });
           }
         });
 
         return cells.map((cell, idx) => {
-          const cleanedTexts = cell.texts.map((t) => t.trim()).filter((t) => t.length >= 2);
-          const locIdx = cleanedTexts.findIndex((t) => /^[@＠]|[A-Za-z]?\d{3,4}|楼|室|场|馆/.test(t));
-          const loc = locIdx > 0 ? cleanedTexts[locIdx].replace(/^[@＠]/, '') : '';
-          const name = cleanedTexts[0] || cell.texts[0] || '';
-          const s1 = yToSection(cell.y0);
-          const s2 = Math.max(s1 + 1, yToSection(cell.y1));
+          const nameParts = [];
+          const locParts = [];
+          let foundLoc = false;
+          cell.texts.forEach((t) => {
+            if (!foundLoc && isLocToken(t)) {
+              foundLoc = true;
+              locParts.push(t.replace(/^[@＠]/, ''));
+            } else if (foundLoc && isLocToken(t)) {
+              locParts.push(t.replace(/^[@＠]/, ''));
+            } else if (!foundLoc) {
+              nameParts.push(t);
+            }
+          });
+          const name = (nameParts.join('') || cell.texts[0] || '').trim();
+          const loc = locParts.join('');
+          const s1 = yToSection(cell.y0 + Math.min((cell.y1 - cell.y0) * 0.15, estRowH * 0.35));
+          const rawEnd = yToSection(cell.y1 - 2);
+          const s2 = (s1 % 2 === 1 && rawEnd <= s1) ? s1 + 1 : Math.max(s1 + 1, rawEnd);
           return {
             id: uid(), name, weekday: cell.wd,
             start: Math.min(10, s1), end: Math.min(10, s2),
             startW: 1, endW: 16, parity: 'all', loc, teacher: '',
             color: (state.courses.length + idx) % 6, linkedId: null, muted: false, overrides: {},
           };
-        }).filter((c) => c.name && c.name.length >= 2);
+        }).filter((c) => c.name && c.name.length >= 2 && !dateLikeRe.test(c.name));
       }
 
       function openScheduleImportModal(initialMode = 'text') {
@@ -3619,29 +3732,68 @@
         renderSet();
       };
 
-      function openAddTodoSheet() {
+      function openAddTodoSheet(initialTitle = '') {
+        let due = '';
         let rem = '';
+        const duePresets = ['', '今天', '明天', '本周五'];
+        const remPresets = ['', '今晚20:00', '明早08:00', '课前1小时'];
         openModal(`
           <div class="sheet-title"><span>添加待办</span><button class="text-btn" id="td-cancel">取消</button></div>
-          <input class="inp" id="td-t" placeholder="输入作业、DDL 或待办事项" />
-          <input class="inp" id="td-d" placeholder="截止时间（可选，如 周五 18:00）" />
-          <div style="font-size:12.5px;margin-bottom:6px;">提醒时间</div>
-          <div class="pill-row" style="padding:0 0 14px;">
-            ${['','今晚20:00','明早08:00','课前1小时'].map((r) => `<button class="chip ${r===''?'active':''}" data-tr="${r}">${r===''?'不提醒':r}</button>`).join('')}
+          <div style="font-size:12px;color:var(--muted);margin-bottom:5px;">待办内容</div>
+          <input class="inp" id="td-t" value="${esc(initialTitle)}" placeholder="如：提交高数第三章作业" />
+          <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">截止时间（点击即选）</div>
+          <div class="pill-row" style="padding:0 0 12px;flex-wrap:wrap;" id="td-due-chips">
+            ${duePresets.map((d) => `<button class="chip ${d===''?'active':''}" data-td="${d}">${d===''?'无截止':d}</button>`).join('')}
+            <button class="chip" id="td-due-pick">自选日期/时间</button>
           </div>
+          <input type="datetime-local" id="td-dt-native" style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;" />
+          <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">提醒时间（点击即选）</div>
+          <div class="pill-row" style="padding:0 0 14px;flex-wrap:wrap;">
+            ${remPresets.map((r) => `<button class="chip ${r===''?'active':''}" data-tr="${r}">${r===''?'不提醒':r}</button>`).join('')}
+            <button class="chip" id="td-rem-pick">自选时间</button>
+          </div>
+          <input type="time" id="td-tm-native" style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;" />
           <button class="btn-primary" id="td-go">确认添加</button>
         `, (sh) => {
           sh.querySelector('#td-cancel').onclick = closeModal;
           const tInp = sh.querySelector('#td-t');
           setTimeout(() => tInp.focus(), 40);
-          sh.querySelectorAll('[data-tr]').forEach((b) => b.onclick = () => {
-            rem = b.dataset.tr;
-            sh.querySelectorAll('[data-tr]').forEach((x) => x.classList.toggle('active', x === b));
-          });
+          const syncDueUi = () => {
+            sh.querySelectorAll('[data-td]').forEach((x) => x.classList.toggle('active', x.dataset.td === due));
+            const pick = sh.querySelector('#td-due-pick');
+            const custom = due && !duePresets.includes(due);
+            pick.classList.toggle('active', !!custom);
+            pick.textContent = custom ? due : '自选日期/时间';
+          };
+          const syncRemUi = () => {
+            sh.querySelectorAll('[data-tr]').forEach((x) => x.classList.toggle('active', x.dataset.tr === rem));
+            const pick = sh.querySelector('#td-rem-pick');
+            const custom = rem && !remPresets.includes(rem);
+            pick.classList.toggle('active', !!custom);
+            pick.textContent = custom ? rem : '自选时间';
+          };
+          sh.querySelectorAll('[data-td]').forEach((b) => b.onclick = () => { due = b.dataset.td; syncDueUi(); });
+          sh.querySelectorAll('[data-tr]').forEach((b) => b.onclick = () => { rem = b.dataset.tr; syncRemUi(); });
+          const dtNative = sh.querySelector('#td-dt-native');
+          const tmNative = sh.querySelector('#td-tm-native');
+          sh.querySelector('#td-due-pick').onclick = () => { if (dtNative.showPicker) dtNative.showPicker(); else dtNative.click(); };
+          dtNative.onchange = () => {
+            if (!dtNative.value) return;
+            const [dPart, tPart] = dtNative.value.split('T');
+            const [, m, d] = dPart.split('-');
+            due = `${Number(m)}月${Number(d)}日 ${tPart}`;
+            syncDueUi();
+          };
+          sh.querySelector('#td-rem-pick').onclick = () => { if (tmNative.showPicker) tmNative.showPicker(); else tmNative.click(); };
+          tmNative.onchange = () => {
+            if (!tmNative.value) return;
+            rem = tmNative.value;
+            syncRemUi();
+          };
           sh.querySelector('#td-go').onclick = () => {
             const title = tInp.value.trim();
             if (!title) return toast('请输入待办内容');
-            state.todos.unshift({ id: uid(), title, due: sh.querySelector('#td-d').value.trim(), rem, done: false });
+            state.todos.unshift({ id: uid(), title, due, rem, done: false });
             save(); closeModal(); renderTodos(); toast('已添加待办');
           };
         });
@@ -3649,20 +3801,24 @@
 
       function handleQuickAddTodo() {
         const inp = document.getElementById('todo-title-inp');
-        const due = document.getElementById('todo-due-inp');
         const title = inp.value.trim();
         if (!title) {
           openAddTodoSheet();
           return;
         }
-        state.todos.unshift({ id: uid(), title, due: due.value.trim(), rem: '', done: false });
-        inp.value = ''; due.value = '';
+        state.todos.unshift({ id: uid(), title, due: '', rem: '', done: false });
+        inp.value = '';
         save(); renderTodos(); toast('已添加待办');
       }
 
       document.getElementById('add-todo-btn').onclick = handleQuickAddTodo;
       document.getElementById('todo-title-inp').onkeydown = (e) => { if (e.key === 'Enter') handleQuickAddTodo(); };
-      document.getElementById('todo-due-inp').onkeydown = (e) => { if (e.key === 'Enter') handleQuickAddTodo(); };
+      document.getElementById('todo-time-trigger').onclick = () => {
+        const inp = document.getElementById('todo-title-inp');
+        const pre = inp.value.trim();
+        inp.value = '';
+        openAddTodoSheet(pre);
+      };
       document.getElementById('todo-share-btn').onclick = () => openShareExportSheet(buildTodosExportSpec());
       document.getElementById('todo-select-btn').onclick = () => {
         todoSelectMode = !todoSelectMode;
