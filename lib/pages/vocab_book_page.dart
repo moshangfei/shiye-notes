@@ -577,13 +577,7 @@ class _VocabBookPageState extends State<VocabBookPage> {
   Future<void> _editBookMeta(Notebook book) async {
     final result = await showNotebookFormSheet(context, initial: book);
     if (result == null) return;
-    await widget.store.updateNotebook(
-      bookId: book.id,
-      title: result.title,
-      tag: result.tag,
-      desc: result.desc,
-      coverTheme: result.coverTheme,
-    );
+    await applyNotebookFormResult(widget.store, result, existing: book);
   }
 
   @override
@@ -634,6 +628,12 @@ class _VocabBookPageState extends State<VocabBookPage> {
               ],
             ),
             actions: [
+              if (!_selecting)
+                IconButton(
+                  tooltip: '添加单词',
+                  icon: const Icon(Icons.add_rounded, size: 22),
+                  onPressed: () => _openVocabForm(),
+                ),
               IconButton(
                 tooltip: '拍照识词',
                 onPressed: _ocrBusy ? null : _scanVocabFromImage,
@@ -671,13 +671,6 @@ class _VocabBookPageState extends State<VocabBookPage> {
               ),
             ],
           ),
-          floatingActionButton: _selecting
-              ? null
-              : FloatingActionButton(
-                  tooltip: '添加单词',
-                  onPressed: () => _openVocabForm(),
-                  child: const Icon(Icons.add_rounded, size: 26),
-                ),
           bottomNavigationBar: _selecting
               ? BatchSelectionBar(
                   selectedCount: _selectedIds.length,
@@ -805,11 +798,19 @@ class _VocabBookPageState extends State<VocabBookPage> {
                               const SizedBox(height: 10),
                               Text(
                                 allEntries.isEmpty
-                                    ? '还没有录入单词\n可点击右下角 + 添加，或右上角拍照识词'
+                                    ? '还没有录入单词'
                                     : '未找到匹配的单词',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(fontSize: 13.5, color: muted),
                               ),
+                              if (allEntries.isEmpty) ...[
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  onPressed: () => _openVocabForm(),
+                                  icon: const Icon(Icons.add_rounded, size: 18),
+                                  label: const Text('添加第一个单词'),
+                                ),
+                              ],
                             ],
                           ),
                         ),

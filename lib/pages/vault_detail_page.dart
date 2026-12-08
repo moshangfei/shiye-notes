@@ -436,13 +436,7 @@ class _VaultDetailPageState extends State<VaultDetailPage> {
       ),
     );
     if (result == null) return;
-    await widget.store.updateNotebook(
-      bookId: book.id,
-      title: result.title,
-      tag: result.tag,
-      desc: result.desc,
-      coverTheme: result.coverTheme,
-    );
+    await applyNotebookFormResult(widget.store, result, existing: book);
   }
 
   @override
@@ -493,6 +487,12 @@ class _VaultDetailPageState extends State<VaultDetailPage> {
               ],
             ),
             actions: [
+              if (!_selecting)
+                IconButton(
+                  tooltip: '添加密钥',
+                  icon: const Icon(Icons.add_rounded, size: 22),
+                  onPressed: _openAddSecretSheet,
+                ),
               IconButton(
                 tooltip: '分享导出 (Word/Excel/PPT)',
                 icon: const Icon(Icons.ios_share_outlined, size: 20),
@@ -510,19 +510,12 @@ class _VaultDetailPageState extends State<VaultDetailPage> {
                 onPressed: _toggleSelectMode,
               ),
               IconButton(
-                tooltip: '编辑本子名称与备注',
+                tooltip: '编辑本子名称与封面',
                 icon: const Icon(Icons.tune_rounded),
                 onPressed: () => _editBookMeta(book),
               ),
             ],
           ),
-          floatingActionButton: _selecting
-              ? null
-              : FloatingActionButton(
-                  tooltip: '添加密钥',
-                  onPressed: _openAddSecretSheet,
-                  child: const Icon(Icons.add_rounded, size: 26),
-                ),
           bottomNavigationBar: _selecting
               ? BatchSelectionBar(
                   selectedCount: _selectedIds.length,
@@ -691,13 +684,24 @@ class _VaultDetailPageState extends State<VaultDetailPage> {
               Expanded(
                 child: entries.isEmpty
                     ? Center(
-                        child: Text(
-                          '暂无记录，点击右下角 + 添加密钥',
-                          style: TextStyle(fontSize: 13.5, color: muted),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '暂无密钥记录',
+                              style: TextStyle(fontSize: 13.5, color: muted),
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: _openAddSecretSheet,
+                              icon: const Icon(Icons.add_rounded, size: 18),
+                              label: const Text('添加密钥'),
+                            ),
+                          ],
                         ),
                       )
                     : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 88),
+                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 24),
                         itemCount: entries.length,
                         itemBuilder: (context, index) {
                           final entry = entries[index];

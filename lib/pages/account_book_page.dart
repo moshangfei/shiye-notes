@@ -394,13 +394,7 @@ class _AccountBookPageState extends State<AccountBookPage> {
   Future<void> _editBookMeta(Notebook book) async {
     final result = await showNotebookFormSheet(context, initial: book);
     if (result == null) return;
-    await widget.store.updateNotebook(
-      bookId: book.id,
-      title: result.title,
-      tag: result.tag,
-      desc: result.desc,
-      coverTheme: result.coverTheme,
-    );
+    await applyNotebookFormResult(widget.store, result, existing: book);
   }
 
   @override
@@ -452,6 +446,12 @@ class _AccountBookPageState extends State<AccountBookPage> {
               ],
             ),
             actions: [
+              if (!_selecting)
+                IconButton(
+                  tooltip: '添加软件账号',
+                  icon: const Icon(Icons.add_rounded, size: 22),
+                  onPressed: _openAddGroupSheet,
+                ),
               IconButton(
                 tooltip: '分享导出 (Word/Excel/PPT)',
                 icon: const Icon(Icons.ios_share_outlined, size: 20),
@@ -493,13 +493,6 @@ class _AccountBookPageState extends State<AccountBookPage> {
               ),
             ],
           ),
-          floatingActionButton: _selecting
-              ? null
-              : FloatingActionButton(
-                  tooltip: '添加软件账号',
-                  onPressed: _openAddGroupSheet,
-                  child: const Icon(Icons.add_rounded, size: 26),
-                ),
           bottomNavigationBar: _selecting
               ? BatchSelectionBar(
                   selectedCount: _selectedCredIds.length,
@@ -584,13 +577,26 @@ class _AccountBookPageState extends State<AccountBookPage> {
               Expanded(
                 child: groups.isEmpty
                     ? Center(
-                        child: Text(
-                          q.isEmpty ? '暂无账号，点击右下角 + 添加' : '没有匹配的软件或网址',
-                          style: TextStyle(fontSize: 13.5, color: muted),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              q.isEmpty ? '暂无账号记录' : '没有匹配的软件或网址',
+                              style: TextStyle(fontSize: 13.5, color: muted),
+                            ),
+                            if (q.isEmpty) ...[
+                              const SizedBox(height: 12),
+                              OutlinedButton.icon(
+                                onPressed: _openAddGroupSheet,
+                                icon: const Icon(Icons.add_rounded, size: 18),
+                                label: const Text('添加软件账号'),
+                              ),
+                            ],
+                          ],
                         ),
                       )
                     : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(14, 6, 14, 88),
+                        padding: const EdgeInsets.fromLTRB(14, 6, 14, 24),
                         itemCount: groups.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 12),
                         itemBuilder: (context, index) {

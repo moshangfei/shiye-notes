@@ -34,13 +34,7 @@ class _BookshelfPageState extends State<BookshelfPage> {
   Future<void> _handleCreateNotebook() async {
     final result = await showNotebookFormSheet(context);
     if (result == null) return;
-    await widget.store.createNotebook(
-      type: result.type,
-      title: result.title,
-      tag: result.tag,
-      desc: result.desc,
-      coverTheme: result.coverTheme,
-    );
+    await applyNotebookFormResult(widget.store, result);
   }
 
   Future<void> _handleEditNotebook(Notebook book) async {
@@ -50,13 +44,7 @@ class _BookshelfPageState extends State<BookshelfPage> {
       onDelete: () => _confirmDeleteNotebook(book),
     );
     if (result == null) return;
-    await widget.store.updateNotebook(
-      bookId: book.id,
-      title: result.title,
-      tag: result.tag,
-      desc: result.desc,
-      coverTheme: result.coverTheme,
-    );
+    await applyNotebookFormResult(widget.store, result, existing: book);
   }
 
   Future<void> _confirmDeleteNotebook(Notebook book) async {

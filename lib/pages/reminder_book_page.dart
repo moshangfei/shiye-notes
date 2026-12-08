@@ -248,13 +248,7 @@ class _ReminderBookPageState extends State<ReminderBookPage> {
   Future<void> _editBookMeta(Notebook book) async {
     final result = await showNotebookFormSheet(context, initial: book);
     if (result == null) return;
-    await widget.store.updateNotebook(
-      bookId: book.id,
-      title: result.title,
-      tag: result.tag,
-      desc: result.desc,
-      coverTheme: result.coverTheme,
-    );
+    await applyNotebookFormResult(widget.store, result, existing: book);
   }
 
   @override
@@ -311,6 +305,12 @@ class _ReminderBookPageState extends State<ReminderBookPage> {
               ],
             ),
             actions: [
+              if (!_selecting)
+                IconButton(
+                  tooltip: '添加提醒',
+                  icon: const Icon(Icons.add_rounded, size: 22),
+                  onPressed: () => _openReminderForm(),
+                ),
               IconButton(
                 tooltip: '分享导出 (Word/Excel/PPT)',
                 icon: const Icon(Icons.ios_share_outlined, size: 20),
@@ -337,13 +337,6 @@ class _ReminderBookPageState extends State<ReminderBookPage> {
               ),
             ],
           ),
-          floatingActionButton: _selecting
-              ? null
-              : FloatingActionButton(
-                  tooltip: '添加提醒',
-                  onPressed: () => _openReminderForm(),
-                  child: const Icon(Icons.add_rounded, size: 26),
-                ),
           bottomNavigationBar: _selecting
               ? BatchSelectionBar(
                   selectedCount: _selectedIds.length,
@@ -432,13 +425,24 @@ class _ReminderBookPageState extends State<ReminderBookPage> {
               Expanded(
                 child: entries.isEmpty
                     ? Center(
-                        child: Text(
-                          '暂无提醒，点击右下角 + 添加签到或生活提醒',
-                          style: TextStyle(fontSize: 13.5, color: muted),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '暂无提醒',
+                              style: TextStyle(fontSize: 13.5, color: muted),
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: () => _openReminderForm(),
+                              icon: const Icon(Icons.add_rounded, size: 18),
+                              label: const Text('添加签到或生活提醒'),
+                            ),
+                          ],
                         ),
                       )
                     : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 88),
+                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 24),
                         itemCount: entries.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 8),
                         itemBuilder: (context, index) {

@@ -162,13 +162,7 @@ class _LedgerDetailPageState extends State<LedgerDetailPage> {
   Future<void> _editBookMeta(Notebook book) async {
     final result = await showNotebookFormSheet(context, initial: book);
     if (result == null) return;
-    await widget.store.updateNotebook(
-      bookId: book.id,
-      title: result.title,
-      tag: result.tag,
-      desc: result.desc,
-      coverTheme: result.coverTheme,
-    );
+    await applyNotebookFormResult(widget.store, result, existing: book);
   }
 
   @override
@@ -219,6 +213,12 @@ class _LedgerDetailPageState extends State<LedgerDetailPage> {
               ],
             ),
             actions: [
+              if (!_selecting)
+                IconButton(
+                  tooltip: '记一笔',
+                  icon: const Icon(Icons.add_rounded, size: 22),
+                  onPressed: _openAddEntrySheet,
+                ),
               IconButton(
                 tooltip: '分享导出 (Word/Excel/PPT)',
                 icon: const Icon(Icons.ios_share_outlined, size: 20),
@@ -245,13 +245,6 @@ class _LedgerDetailPageState extends State<LedgerDetailPage> {
               ),
             ],
           ),
-          floatingActionButton: _selecting
-              ? null
-              : FloatingActionButton.extended(
-                  onPressed: _openAddEntrySheet,
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('记一笔'),
-                ),
           bottomNavigationBar: _selecting
               ? BatchSelectionBar(
                   selectedCount: _selectedIds.length,
@@ -341,13 +334,24 @@ class _LedgerDetailPageState extends State<LedgerDetailPage> {
               Expanded(
                 child: book.ledgerEntries.isEmpty
                     ? Center(
-                        child: Text(
-                          '还没有收支记录，点击右下角记一笔',
-                          style: TextStyle(fontSize: 13.5, color: muted),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '还没有收支记录',
+                              style: TextStyle(fontSize: 13.5, color: muted),
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: _openAddEntrySheet,
+                              icon: const Icon(Icons.add_rounded, size: 18),
+                              label: const Text('记一笔'),
+                            ),
+                          ],
                         ),
                       )
                     : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                         itemCount: book.ledgerEntries.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 8),
                         itemBuilder: (context, index) {

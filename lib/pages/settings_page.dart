@@ -475,7 +475,7 @@ class SettingsPage extends StatelessWidget {
                   ListTile(
                     title: const Text('书架笔记'),
                     subtitle: const Text('所有数据仅保存于本地设备，不上传云端'),
-                    trailing: Text('v1.0.2', style: TextStyle(color: muted)),
+                    trailing: Text('v1.0.3', style: TextStyle(color: muted)),
                   ),
                 ],
               ),

@@ -136,13 +136,7 @@ class _NotebookDetailPageState extends State<NotebookDetailPage> {
   Future<void> _editBookCover(Notebook book) async {
     final result = await showNotebookFormSheet(context, initial: book);
     if (result == null) return;
-    await widget.store.updateNotebook(
-      bookId: book.id,
-      title: result.title,
-      tag: result.tag,
-      desc: result.desc,
-      coverTheme: result.coverTheme,
-    );
+    await applyNotebookFormResult(widget.store, result, existing: book);
   }
 
   @override
@@ -200,31 +194,22 @@ class _NotebookDetailPageState extends State<NotebookDetailPage> {
               ],
             ),
             actions: [
-              IconButton(
-                tooltip: '搜索本册',
-                icon: Icon(
-                  _searching ? Icons.close_rounded : Icons.search_rounded,
+              if (!_selecting)
+                IconButton(
+                  tooltip: '新建笔记',
+                  icon: const Icon(Icons.add_rounded, size: 22),
+                  onPressed: _createAndOpenNote,
                 ),
-                onPressed: () {
-                  setState(() {
-                    _searching = !_searching;
-                    if (!_searching) {
-                      _query = '';
-                      _searchCtrl.clear();
-                    }
-                  });
-                },
-              ),
-              TextButton.icon(
+              IconButton(
+                tooltip: _scanning ? '识别中' : '拍照识图记笔记',
                 onPressed: _scanning ? null : _scanBookToNewNote,
                 icon: _scanning
                     ? const SizedBox(
-                        width: 15,
-                        height: 15,
+                        width: 16,
+                        height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.document_scanner_outlined, size: 18),
-                label: Text(_scanning ? '识别中' : '识图'),
+                    : const Icon(Icons.document_scanner_outlined, size: 20),
               ),
               IconButton(
                 tooltip: '分享导出 (Word/Excel/PPT)',
@@ -252,13 +237,6 @@ class _NotebookDetailPageState extends State<NotebookDetailPage> {
               ),
             ],
           ),
-          floatingActionButton: _selecting
-              ? null
-              : FloatingActionButton(
-                  tooltip: '新建笔记',
-                  onPressed: _createAndOpenNote,
-                  child: const Icon(Icons.edit_note_rounded, size: 26),
-                ),
           bottomNavigationBar: _selecting
               ? BatchSelectionBar(
                   selectedCount: _selectedIds.length,
