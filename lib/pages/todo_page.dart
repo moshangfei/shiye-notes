@@ -41,9 +41,26 @@ class _TodoPageState extends State<TodoPage> {
     _dueCtrl.clear();
   }
 
-  Future<void> _openAddTodoSheet() async {
-    final titleCtrl = TextEditingController();
-    final dueCtrl = TextEditingController();
+  String _formatDateLabel(DateTime dt) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final target = DateTime(dt.year, dt.month, dt.day);
+    final diff = target.difference(today).inDays;
+    if (diff == 0) return '今天';
+    if (diff == 1) return '明天';
+    return '${dt.month}月${dt.day}日';
+  }
+
+  String _fridayLabel() {
+    final now = DateTime.now();
+    final delta = (DateTime.friday - now.weekday + 7) % 7;
+    final fri = now.add(Duration(days: delta));
+    return '${fri.month}月${fri.day}日(周五)';
+  }
+
+  Future<void> _openAddTodoSheet({String initialTitle = ''}) async {
+    final titleCtrl = TextEditingController(text: initialTitle);
+    String dueLabel = '';
     String reminderLabel = '';
 
     await showModalBottomSheet<void>(
@@ -58,59 +75,174 @@ class _TodoPageState extends State<TodoPage> {
         return StatefulBuilder(
           builder: (sheetCtx, setSheetState) {
             final bottomInset = MediaQuery.of(sheetCtx).viewInsets.bottom;
+            final muted =
+                Theme.of(sheetCtx).colorScheme.onSurface.withAlpha(150);
+            final duePresets = ['', '今天', '明天', _fridayLabel()];
+            final isCustomDue =
+                dueLabel.isNotEmpty && !duePresets.contains(dueLabel);
+            final remPresets = ['', '今晚20:00', '明早08:00', '课前1小时'];
+            final isCustomRem =
+                reminderLabel.isNotEmpty && !remPresets.contains(reminderLabel);
+
             return Padding(
-              padding: EdgeInsets.fromLTRB(20, 14, 20, 20 + bottomInset),
+              padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + bottomInset),
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      '添加待办',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                    Center(
+                      child: Container(
+                        width: 34,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Theme.of(sheetCtx).dividerColor,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          '添加待办',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.of(sheetCtx).pop(),
+                          child: const Text('取消'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '待办内容',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: muted,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
                     TextField(
                       controller: titleCtrl,
                       autofocus: true,
+                      textInputAction: TextInputAction.done,
                       decoration: const InputDecoration(
-                        labelText: '待办内容',
-                        hintText: '输入作业、DDL 或待办事项',
+                        hintText: '如：提交高数第三章作业、背诵四级词汇',
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: dueCtrl,
-                      decoration: const InputDecoration(
-                        labelText: '截止时间（可选）',
-                        hintText: '如：周五 18:00',
+                    const SizedBox(height: 14),
+                    Text(
+                      '截止时间（点击即选）',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: muted,
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      '提醒时间',
-                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
                     ),
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 8,
-                      children: ['', '今晚20:00', '明早08:00', '课前1小时'].map((opt) {
-                        return ChoiceChip(
-                          label: Text(opt.isEmpty ? '不提醒' : opt),
-                          selected: reminderLabel == opt,
-                          onSelected: (_) =>
-                              setSheetState(() => reminderLabel = opt),
-                        );
-                      }).toList(),
+                      runSpacing: 8,
+                      children: [
+                        ...duePresets.map((opt) {
+                          return ChoiceChip(
+                            label: Text(opt.isEmpty ? '无截止' : opt),
+                            selected: dueLabel == opt,
+                            onSelected: (_) =>
+                                setSheetState(() => dueLabel = opt),
+                          );
+                        }),
+                        ActionChip(
+                          avatar: const Icon(
+                            Icons.calendar_today_outlined,
+                            size: 15,
+                          ),
+                          label: Text(isCustomDue ? dueLabel : '自选日期/时间'),
+                          backgroundColor: isCustomDue
+                              ? Theme.of(sheetCtx)
+                                  .colorScheme
+                                  .primaryContainer
+                              : null,
+                          onPressed: () async {
+                            final now = DateTime.now();
+                            final pickedDate = await showDatePicker(
+                              context: sheetCtx,
+                              initialDate: now,
+                              firstDate: now.subtract(const Duration(days: 1)),
+                              lastDate: now.add(const Duration(days: 365 * 2)),
+                            );
+                            if (pickedDate == null || !sheetCtx.mounted) return;
+                            final pickedTime = await showTimePicker(
+                              context: sheetCtx,
+                              initialTime: const TimeOfDay(hour: 18, minute: 0),
+                            );
+                            final datePart = _formatDateLabel(pickedDate);
+                            final formatted = pickedTime == null
+                                ? datePart
+                                : '$datePart ${pickedTime.hour.toString().padLeft(2, '0')}:${pickedTime.minute.toString().padLeft(2, '0')}';
+                            setSheetState(() => dueLabel = formatted);
+                          },
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
+                    Text(
+                      '提醒时间（点击即选）',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: muted,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ...remPresets.map((opt) {
+                          return ChoiceChip(
+                            label: Text(opt.isEmpty ? '不提醒' : opt),
+                            selected: reminderLabel == opt,
+                            onSelected: (_) =>
+                                setSheetState(() => reminderLabel = opt),
+                          );
+                        }),
+                        ActionChip(
+                          avatar: const Icon(Icons.access_time_rounded, size: 15),
+                          label:
+                              Text(isCustomRem ? reminderLabel : '自选时间'),
+                          backgroundColor: isCustomRem
+                              ? Theme.of(sheetCtx)
+                                  .colorScheme
+                                  .primaryContainer
+                              : null,
+                          onPressed: () async {
+                            final picked = await showTimePicker(
+                              context: sheetCtx,
+                              initialTime: const TimeOfDay(hour: 20, minute: 0),
+                            );
+                            if (picked == null) return;
+                            final hh = picked.hour.toString().padLeft(2, '0');
+                            final mm = picked.minute.toString().padLeft(2, '0');
+                            setSheetState(() => reminderLabel = '$hh:$mm');
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
                     FilledButton(
                       onPressed: () async {
                         final t = titleCtrl.text.trim();
                         if (t.isEmpty) return;
                         await widget.store.addTodo(
                           t,
-                          dueLabel: dueCtrl.text.trim(),
+                          dueLabel: dueLabel,
                           reminderLabel: reminderLabel,
                         );
                         if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
@@ -133,7 +265,6 @@ class _TodoPageState extends State<TodoPage> {
     );
 
     titleCtrl.dispose();
-    dueCtrl.dispose();
   }
 
   @override
@@ -278,25 +409,24 @@ class _TodoPageState extends State<TodoPage> {
                           textInputAction: TextInputAction.done,
                           onSubmitted: (_) => _submitTodo(),
                           decoration: const InputDecoration(
-                            hintText: '添加作业、DDL 或待办事项…',
+                            hintText: '输入待办，右侧图标可选时间…',
                             filled: false,
                             contentPadding: EdgeInsets.symmetric(horizontal: 6),
                           ),
                         ),
                       ),
-                      SizedBox(
-                        width: 88,
-                        child: TextField(
-                          controller: _dueCtrl,
-                          textInputAction: TextInputAction.done,
-                          onSubmitted: (_) => _submitTodo(),
-                          style: const TextStyle(fontSize: 12),
-                          decoration: const InputDecoration(
-                            hintText: '截止时间',
-                            filled: false,
-                            contentPadding: EdgeInsets.symmetric(horizontal: 6),
-                          ),
+                      IconButton(
+                        tooltip: '设置截止与提醒时间',
+                        icon: Icon(
+                          Icons.schedule_rounded,
+                          size: 20,
+                          color: muted,
                         ),
+                        onPressed: () {
+                          final prefill = _inputCtrl.text.trim();
+                          _inputCtrl.clear();
+                          _openAddTodoSheet(initialTitle: prefill);
+                        },
                       ),
                       const SizedBox(width: 4),
                       FilledButton(

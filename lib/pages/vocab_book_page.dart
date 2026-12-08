@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import '../models/notebook.dart';
 import '../services/note_ocr_service.dart';
 import '../services/notebook_store.dart';
 import '../services/office_export_service.dart';
+import '../services/vocab_lookup_service.dart';
 import '../widgets/batch_selection_bar.dart';
 import '../widgets/notebook_form_sheet.dart';
 import '../widgets/share_export_sheet.dart';
@@ -227,6 +229,12 @@ class _VocabBookPageState extends State<VocabBookPage> {
     final meaningCtrl = TextEditingController(text: initial?.meaning ?? '');
     final batchCtrl = TextEditingController();
     bool batchMode = false;
+    bool lookingUp = false;
+    bool saving = false;
+    String lastAutoWord = '';
+    String lastAutoPhonetic = '';
+    String lastAutoMeaning = '';
+    Timer? debounce;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -240,6 +248,38 @@ class _VocabBookPageState extends State<VocabBookPage> {
         return StatefulBuilder(
           builder: (sheetCtx, setSheetState) {
             final bottomInset = MediaQuery.of(sheetCtx).viewInsets.bottom;
+            final muted =
+                Theme.of(sheetCtx).colorScheme.onSurface.withAlpha(145);
+
+            Future<void> runLookup(String raw, {bool force = false}) async {
+              final q = raw.trim();
+              if (q.isEmpty || (!force && q == lastAutoWord)) return;
+              lastAutoWord = q;
+              setSheetState(() => lookingUp = true);
+              final res = await VocabLookupService.lookup(q, accent: _accent);
+              if (!sheetCtx.mounted) return;
+              // 防止异步返回时用户已经改成了其它词
+              if (wordCtrl.text.trim() != q) {
+                setSheetState(() => lookingUp = false);
+                return;
+              }
+              if (res.phonetic.isNotEmpty &&
+                  (force ||
+                      phoneticCtrl.text.trim().isEmpty ||
+                      phoneticCtrl.text.trim() == lastAutoPhonetic)) {
+                phoneticCtrl.text = res.phonetic;
+                lastAutoPhonetic = res.phonetic;
+              }
+              if (res.meaning.isNotEmpty &&
+                  (force ||
+                      meaningCtrl.text.trim().isEmpty ||
+                      meaningCtrl.text.trim() == lastAutoMeaning)) {
+                meaningCtrl.text = res.meaning;
+                lastAutoMeaning = res.meaning;
+              }
+              setSheetState(() => lookingUp = false);
+            }
+
             return Padding(
               padding: EdgeInsets.fromLTRB(20, 14, 20, 20 + bottomInset),
               child: SingleChildScrollView(
@@ -283,13 +323,66 @@ class _VocabBookPageState extends State<VocabBookPage> {
                     ),
                     const SizedBox(height: 12),
                     if (!batchMode) ...[
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '英文单词 / 短句',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: muted,
+                            ),
+                          ),
+                          if (lookingUp)
+                            Text(
+                              '正在自动补全音标与中文…',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: Theme.of(sheetCtx).colorScheme.secondary,
+                              ),
+                            )
+                          else
+                            InkWell(
+                              borderRadius: BorderRadius.circular(6),
+                              onTap: () => runLookup(wordCtrl.text, force: true),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 2,
+                                ),
+                                child: Text(
+                                  '自动生成音标和中文',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color:
+                                        Theme.of(sheetCtx).colorScheme.secondary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
                       TextField(
                         controller: wordCtrl,
                         autofocus: initial == null,
                         textInputAction: TextInputAction.next,
+                        onChanged: (val) {
+                          debounce?.cancel();
+                          if (val.trim().isEmpty) return;
+                          debounce = Timer(
+                            const Duration(milliseconds: 450),
+                            () => runLookup(val),
+                          );
+                        },
+                        onEditingComplete: () {
+                          debounce?.cancel();
+                          runLookup(wordCtrl.text);
+                          FocusScope.of(sheetCtx).nextFocus();
+                        },
                         decoration: const InputDecoration(
-                          labelText: '英文单词 / 短句 *',
-                          hintText: '如：substantial 或 Practice makes perfect.',
+                          hintText: '填英文即可自动生成，如 many / substantial',
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -297,68 +390,122 @@ class _VocabBookPageState extends State<VocabBookPage> {
                         controller: phoneticCtrl,
                         textInputAction: TextInputAction.next,
                         decoration: const InputDecoration(
-                          labelText: '音标（可选）',
-                          hintText: '如：/səbˈstænʃl/',
+                          hintText: '音标（留空则自动生成，如 /ˈmeni/）',
                         ),
                       ),
                       const SizedBox(height: 10),
                       TextField(
                         controller: meaningCtrl,
                         decoration: const InputDecoration(
-                          labelText: '中文释义',
-                          hintText: '如：adj. 大量的；实质性的',
+                          hintText: '中文释义（留空则自动生成）',
                         ),
                       ),
                     ] else ...[
+                      Text(
+                        '每行一条（只写英文也会自动补全音标和中文）',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: muted,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
                       TextField(
                         controller: batchCtrl,
                         minLines: 5,
                         maxLines: 9,
                         decoration: const InputDecoration(
-                          labelText: '每行一条（支持 | 分隔或空格+音标）',
                           hintText:
-                              'inevitably | /ɪnˈevɪtəbli/ | adv. 不可避免地\n'
-                              'efficient | /ɪˈfɪʃnt/ | adj. 高效的',
-                          alignLabelWithHint: true,
+                              'many\nsubstantial\ninevitably | /ɪnˈevɪtəbli/ | adv. 不可避免地',
                         ),
                       ),
                     ],
                     const SizedBox(height: 16),
                     FilledButton(
-                      onPressed: () async {
-                        if (!batchMode) {
-                          final word = wordCtrl.text.trim();
-                          if (word.isEmpty) return;
-                          if (initial == null) {
-                            await widget.store.addVocabEntry(
-                              bookId: widget.bookId,
-                              word: word,
-                              phonetic: phoneticCtrl.text.trim(),
-                              meaning: meaningCtrl.text.trim(),
-                            );
-                          } else {
-                            await widget.store.updateVocabEntry(
-                              bookId: widget.bookId,
-                              entryId: initial.id,
-                              word: word,
-                              phonetic: phoneticCtrl.text.trim(),
-                              meaning: meaningCtrl.text.trim(),
-                            );
-                          }
-                        } else {
-                          final parsed = parseVocabBatchLines(
-                            batchCtrl.text,
-                            widget.store.nextId,
-                          );
-                          if (parsed.isEmpty) return;
-                          await widget.store.importVocabBatch(
-                            bookId: widget.bookId,
-                            entries: parsed,
-                          );
-                        }
-                        if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
-                      },
-                      child: Text(batchMode ? '批量导入' : '保存'),
+                      onPressed: saving
+                          ? null
+                          : () async {
+                              if (!batchMode) {
+                                final word = wordCtrl.text.trim();
+                                if (word.isEmpty) return;
+                                setSheetState(() => saving = true);
+                                try {
+                                  if (phoneticCtrl.text.trim().isEmpty ||
+                                      meaningCtrl.text.trim().isEmpty) {
+                                    await runLookup(word);
+                                  }
+                                  if (initial == null) {
+                                    await widget.store.addVocabEntry(
+                                      bookId: widget.bookId,
+                                      word: word,
+                                      phonetic: phoneticCtrl.text.trim(),
+                                      meaning: meaningCtrl.text.trim(),
+                                    );
+                                  } else {
+                                    await widget.store.updateVocabEntry(
+                                      bookId: widget.bookId,
+                                      entryId: initial.id,
+                                      word: word,
+                                      phonetic: phoneticCtrl.text.trim(),
+                                      meaning: meaningCtrl.text.trim(),
+                                    );
+                                  }
+                                  if (sheetCtx.mounted) {
+                                    Navigator.of(sheetCtx).pop();
+                                  }
+                                } finally {
+                                  if (sheetCtx.mounted) {
+                                    setSheetState(() => saving = false);
+                                  }
+                                }
+                              } else {
+                                final parsed = parseVocabBatchLines(
+                                  batchCtrl.text,
+                                  widget.store.nextId,
+                                );
+                                if (parsed.isEmpty) return;
+                                setSheetState(() => saving = true);
+                                try {
+                                  final enriched = await Future.wait(
+                                    parsed.map((item) async {
+                                      if (item.phonetic.isNotEmpty &&
+                                          item.meaning.isNotEmpty) {
+                                        return item;
+                                      }
+                                      final looked =
+                                          await VocabLookupService.lookup(
+                                        item.word,
+                                        accent: _accent,
+                                      );
+                                      return item.copyWith(
+                                        phonetic: item.phonetic.isNotEmpty
+                                            ? item.phonetic
+                                            : looked.phonetic,
+                                        meaning: item.meaning.isNotEmpty
+                                            ? item.meaning
+                                            : looked.meaning,
+                                      );
+                                    }),
+                                  );
+                                  await widget.store.importVocabBatch(
+                                    bookId: widget.bookId,
+                                    entries: enriched,
+                                  );
+                                  if (sheetCtx.mounted) {
+                                    Navigator.of(sheetCtx).pop();
+                                  }
+                                } finally {
+                                  if (sheetCtx.mounted) {
+                                    setSheetState(() => saving = false);
+                                  }
+                                }
+                              }
+                            },
+                      child: Text(
+                        saving
+                            ? '正在补全并保存…'
+                            : (batchMode ? '批量导入并自动补全' : '保存'),
+                      ),
                     ),
                   ],
                 ),
@@ -369,6 +516,7 @@ class _VocabBookPageState extends State<VocabBookPage> {
       },
     );
 
+    debounce?.cancel();
     wordCtrl.dispose();
     phoneticCtrl.dispose();
     meaningCtrl.dispose();

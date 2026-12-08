@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -23,7 +25,8 @@ class SchedulePage extends StatefulWidget {
 }
 
 class _SchedulePageState extends State<SchedulePage> {
-  static const int _totalSections = 10;
+  static const int _minSections = 10;
+  static const int _maxSections = 12;
   static const double _rowHeight = 56;
   static const double _axisWidth = 42;
 
@@ -876,6 +879,10 @@ class _SchedulePageState extends State<SchedulePage> {
           now: now,
         );
 
+        final sectionCount = courses
+            .fold<int>(_minSections, (m, c) => max(m, c.endSection))
+            .clamp(_minSections, _maxSections);
+
         final visibleCourses = courses.where((c) {
           if (c.weekday > dayCount) return false;
           if (!widget.store.showNonCurrentWeek && !c.isActiveInWeek(week)) {
@@ -1048,7 +1055,7 @@ class _SchedulePageState extends State<SchedulePage> {
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.only(bottom: 24),
                   child: SizedBox(
-                    height: _totalSections * _rowHeight,
+                    height: sectionCount * _rowHeight,
                     child: LayoutBuilder(
                       builder: (context, constraints) {
                         final colWidth =
@@ -1057,7 +1064,7 @@ class _SchedulePageState extends State<SchedulePage> {
                         return Stack(
                           children: [
                             Column(
-                              children: List.generate(_totalSections, (secIdx) {
+                              children: List.generate(sectionCount, (secIdx) {
                                 final isBreakLine = secIdx == 3 || secIdx == 7;
                                 return Container(
                                   height: _rowHeight,
@@ -1091,7 +1098,7 @@ class _SchedulePageState extends State<SchedulePage> {
                                               ),
                                             ),
                                             Text(
-                                              times[secIdx],
+                                              secIdx < times.length ? times[secIdx] : '',
                                               style: TextStyle(
                                                 fontSize: 9,
                                                 color: muted,
@@ -1110,9 +1117,9 @@ class _SchedulePageState extends State<SchedulePage> {
                               final cancelled = course.isCancelledInWeek(week);
                               final effectiveLoc = course.locationForWeek(week);
                               final start =
-                                  course.startSection.clamp(1, _totalSections);
+                                  course.startSection.clamp(1, sectionCount);
                               final end =
-                                  course.endSection.clamp(start, _totalSections);
+                                  course.endSection.clamp(start, sectionCount);
                               final top = (start - 1) * _rowHeight + 2;
                               final height = (end - start + 1) * _rowHeight - 4;
                               final left = _axisWidth +
