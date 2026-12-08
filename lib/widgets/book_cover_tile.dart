@@ -1,7 +1,10 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../models/notebook.dart';
 
-/// 极简哑光书封组件（1px 细边框 + 左侧书脊色条 + 类型角标）
+/// 极简哑光书封组件（1px 细边框 + 左侧书脊色条 + 类型角标 + 支持自定义图片/颜色）
 class BookCoverCard extends StatelessWidget {
   const BookCoverCard({
     super.key,
@@ -12,6 +15,8 @@ class BookCoverCard extends StatelessWidget {
     this.type = NotebookType.note,
     this.pinned = false,
     this.compact = false,
+    this.coverImagePath = '',
+    this.customColorValue,
   });
 
   final String title;
@@ -21,6 +26,8 @@ class BookCoverCard extends StatelessWidget {
   final NotebookType type;
   final bool pinned;
   final bool compact;
+  final String coverImagePath;
+  final int? customColorValue;
 
   IconData get _typeIcon => switch (type) {
         NotebookType.note => Icons.notes_rounded,
@@ -33,21 +40,58 @@ class BookCoverCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasImage = coverImagePath.isNotEmpty &&
+        (kIsWeb || File(coverImagePath).existsSync());
+    final customBg = customColorValue != null ? Color(customColorValue!) : null;
+    final Color effectiveInk;
+    final List<Color> gradientColors;
+    if (hasImage) {
+      effectiveInk = Colors.white;
+      gradientColors = [coverTheme.bgColor, coverTheme.accentBarColor];
+    } else if (customBg != null) {
+      final isDark =
+          ThemeData.estimateBrightnessForColor(customBg) == Brightness.dark;
+      effectiveInk = isDark ? const Color(0xFFF3F4F6) : const Color(0xFF1A1D21);
+      gradientColors = [
+        customBg,
+        Color.lerp(
+          customBg,
+          isDark ? Colors.black : const Color(0xFF9CA3AF),
+          0.14,
+        )!,
+      ];
+    } else {
+      effectiveInk = coverTheme.textColor;
+      gradientColors = [coverTheme.bgColor, coverTheme.accentBarColor];
+    }
+
+    const radius = BorderRadius.only(
+      topLeft: Radius.circular(4),
+      bottomLeft: Radius.circular(4),
+      topRight: Radius.circular(10),
+      bottomRight: Radius.circular(10),
+    );
+
     return AspectRatio(
       aspectRatio: 3 / 4,
       child: Container(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [coverTheme.bgColor, coverTheme.accentBarColor],
-          ),
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(4),
-            bottomLeft: Radius.circular(4),
-            topRight: Radius.circular(10),
-            bottomRight: Radius.circular(10),
-          ),
+          gradient: hasImage
+              ? null
+              : LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: gradientColors,
+                ),
+          image: hasImage
+              ? DecorationImage(
+                  image: kIsWeb
+                      ? NetworkImage(coverImagePath) as ImageProvider
+                      : FileImage(File(coverImagePath)),
+                  fit: BoxFit.cover,
+                )
+              : null,
+          borderRadius: radius,
           border: Border.all(color: const Color(0x10000000), width: 0.9),
           boxShadow: const [
             BoxShadow(
@@ -57,7 +101,22 @@ class BookCoverCard extends StatelessWidget {
             ),
           ],
         ),
-        child: Row(
+        child: Container(
+          decoration: hasImage
+              ? const BoxDecoration(
+                  borderRadius: radius,
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x52000000),
+                      Color(0x28000000),
+                      Color(0xA6000000),
+                    ],
+                  ),
+                )
+              : null,
+          child: Row(
           children: [
             Container(
               width: 8,
@@ -100,7 +159,7 @@ class BookCoverCard extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w500,
-                                color: coverTheme.textColor.withAlpha(155),
+                                color: effectiveInk.withAlpha(180),
                               ),
                             ),
                           )
@@ -113,14 +172,14 @@ class BookCoverCard extends StatelessWidget {
                               Icon(
                                 _typeIcon,
                                 size: 12,
-                                color: coverTheme.textColor.withAlpha(150),
+                                color: effectiveInk.withAlpha(180),
                               ),
                             if (pinned) ...[
                               const SizedBox(width: 3),
                               Icon(
                                 Icons.push_pin_rounded,
                                 size: 12,
-                                color: coverTheme.textColor.withAlpha(170),
+                                color: effectiveInk.withAlpha(195),
                               ),
                             ],
                           ],
@@ -138,8 +197,8 @@ class BookCoverCard extends StatelessWidget {
                             title.isEmpty ? FontWeight.w400 : FontWeight.w600,
                         height: 1.28,
                         color: title.isEmpty
-                            ? coverTheme.textColor.withAlpha(110)
-                            : coverTheme.textColor,
+                            ? effectiveInk.withAlpha(120)
+                            : effectiveInk,
                       ),
                     ),
                     if (desc.isNotEmpty) ...[
@@ -151,7 +210,7 @@ class BookCoverCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 10,
                           height: 1.3,
-                          color: coverTheme.textColor.withAlpha(145),
+                          color: effectiveInk.withAlpha(175),
                         ),
                       ),
                     ],
@@ -160,6 +219,7 @@ class BookCoverCard extends StatelessWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );
@@ -201,6 +261,8 @@ class BookShelfTile extends StatelessWidget {
               type: notebook.type,
               pinned: notebook.pinned,
               compact: true,
+              coverImagePath: notebook.coverImagePath,
+              customColorValue: notebook.customColorValue,
             ),
             const SizedBox(height: 7),
             Text(
