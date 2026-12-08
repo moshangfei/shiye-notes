@@ -133,10 +133,13 @@ class BookCoverCard extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: compact ? 13.5 : 14.5,
-                        fontWeight: FontWeight.w600,
+                        fontSize: compact ? 13 : 14,
+                        fontWeight:
+                            title.isEmpty ? FontWeight.w400 : FontWeight.w600,
                         height: 1.28,
-                        color: coverTheme.textColor,
+                        color: title.isEmpty
+                            ? coverTheme.textColor.withAlpha(110)
+                            : coverTheme.textColor,
                       ),
                     ),
                     if (desc.isNotEmpty) ...[

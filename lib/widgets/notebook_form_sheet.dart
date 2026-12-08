@@ -189,6 +189,21 @@ class _NotebookFormSheetState extends State<_NotebookFormSheet> {
                 Expanded(
                   child: Column(
                     children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '本子名称',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurface
+                                .withAlpha(150),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 5),
                       TextField(
                         controller: _titleCtrl,
                         autofocus: !_isEditing,
@@ -196,7 +211,6 @@ class _NotebookFormSheetState extends State<_NotebookFormSheet> {
                         textInputAction: TextInputAction.next,
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
-                          labelText: '本子名称',
                           hintText: switch (_selectedType) {
                             NotebookType.note => '如：高数笔记、随手记',
                             NotebookType.ledger => '如：日常记账、旅行开销',
@@ -208,7 +222,7 @@ class _NotebookFormSheetState extends State<_NotebookFormSheet> {
                           counterText: '',
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       TextField(
                         controller: _descCtrl,
                         maxLength: 36,
@@ -216,8 +230,7 @@ class _NotebookFormSheetState extends State<_NotebookFormSheet> {
                         onChanged: (_) => setState(() {}),
                         onSubmitted: (_) => _submit(),
                         decoration: const InputDecoration(
-                          labelText: '本子备注（可选）',
-                          hintText: '填写用途或备注信息',
+                          hintText: '本子备注（可选）',
                           counterText: '',
                         ),
                       ),
