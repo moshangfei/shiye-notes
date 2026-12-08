@@ -178,8 +178,12 @@ class NotebookStore extends ChangeNotifier {
       await syncAutoWeek();
 
       final timesList = prefs.getStringList(_sectionTimesKey);
-      if (timesList != null && timesList.length == kDefaultSectionStartTimes.length) {
-        _sectionStartTimes = timesList;
+      if (timesList != null && timesList.length >= 10) {
+        _sectionStartTimes = [
+          ...timesList.take(kDefaultSectionStartTimes.length),
+          if (timesList.length < kDefaultSectionStartTimes.length)
+            ...kDefaultSectionStartTimes.skip(timesList.length),
+        ];
       }
 
       final rawBooks = prefs.getString(_notebooksKey);
