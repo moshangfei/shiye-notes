@@ -1123,6 +1123,6 @@ class ScheduleGridOcrParser {
     String Function() nextId,
   ) {
     final full = lines.map((e) => e.text).join('\n');
-    return parseScheduleText(full, nextId: nextId);
+    return ScheduleParser.parse(full, nextId);
   }
 }
