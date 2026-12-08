@@ -42,11 +42,12 @@ jobs:
           manifest_path = Path("android/app/src/main/AndroidManifest.xml")
           manifest = manifest_path.read_text(encoding="utf-8")
           perms = (
+              '    <uses-permission android:name="android.permission.INTERNET"/>\n'
               '    <uses-permission android:name="android.permission.CAMERA"/>\n'
               '    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>\n'
               '    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>\n'
           )
-          if "android.permission.CAMERA" not in manifest:
+          if "android.permission.INTERNET" not in manifest:
               manifest = manifest.replace("<application", perms + "    <application", 1)
           tts_query = (
               "    <queries>\n"
@@ -125,8 +126,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk shiye-notes.apk
-          if gh release view v1.0.1 >/dev/null 2>&1; then
-            gh release upload v1.0.1 shiye-notes.apk --clobber
+          if gh release view v1.0.2 >/dev/null 2>&1; then
+            gh release upload v1.0.2 shiye-notes.apk --clobber
           else
-            gh release create v1.0.1 shiye-notes.apk --title "书架笔记 Android v1.0.1" --notes "全新空白初始状态 + 拍照/相册识图读课表与识图记笔记 + 英语本(英文/音标/中文点击朗读) + Word/Excel/PPT 导出分享 + 批量全选删除与复制（点击下方 shiye-notes.apk 直接下载安装）。"
+            gh release create v1.0.2 shiye-notes.apk --title "书架笔记 Android v1.0.2" --notes "优化课表网格OCR识图（支持日期副行过滤与长课程名完整拼接）、待办快捷日期时间选择器、英语本输入英文自动生成音标和中文、优化输入框美化（点击下方 shiye-notes.apk 直接下载安装）。"
           fi
