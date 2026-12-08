@@ -629,6 +629,8 @@ class Notebook {
     this.accountGroups = const [],
     this.reminderEntries = const [],
     this.vocabEntries = const [],
+    this.coverImagePath = '',
+    this.customColorValue,
   });
 
   final String id;
@@ -646,6 +648,8 @@ class Notebook {
   final List<AccountGroup> accountGroups;
   final List<ReminderEntry> reminderEntries;
   final List<VocabEntry> vocabEntries;
+  final String coverImagePath;
+  final int? customColorValue;
 
   String get countLabel => switch (type) {
         NotebookType.note => '${notes.length}篇',
@@ -673,6 +677,9 @@ class Notebook {
     List<AccountGroup>? accountGroups,
     List<ReminderEntry>? reminderEntries,
     List<VocabEntry>? vocabEntries,
+    String? coverImagePath,
+    int? customColorValue,
+    bool clearCustomColor = false,
   }) {
     return Notebook(
       id: id ?? this.id,
@@ -690,6 +697,9 @@ class Notebook {
       accountGroups: accountGroups ?? this.accountGroups,
       reminderEntries: reminderEntries ?? this.reminderEntries,
       vocabEntries: vocabEntries ?? this.vocabEntries,
+      coverImagePath: coverImagePath ?? this.coverImagePath,
+      customColorValue:
+          clearCustomColor ? null : (customColorValue ?? this.customColorValue),
     );
   }
 
@@ -710,6 +720,8 @@ class Notebook {
       'accountGroups': accountGroups.map((g) => g.toJson()).toList(),
       'reminderEntries': reminderEntries.map((r) => r.toJson()).toList(),
       'vocabEntries': vocabEntries.map((v) => v.toJson()).toList(),
+      if (coverImagePath.isNotEmpty) 'coverImagePath': coverImagePath,
+      if (customColorValue != null) 'customColorValue': customColorValue,
     };
   }
 
@@ -754,6 +766,8 @@ class Notebook {
           .whereType<Map<String, dynamic>>()
           .map(VocabEntry.fromJson)
           .toList(),
+      coverImagePath: json['coverImagePath'] as String? ?? '',
+      customColorValue: (json['customColorValue'] as num?)?.toInt(),
     );
   }
 }
