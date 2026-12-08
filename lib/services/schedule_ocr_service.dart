@@ -421,7 +421,7 @@ class ScheduleGridOcrParser {
     caseSensitive: false,
   );
   static final RegExp _roomKeywordRe = RegExp(
-    r'(?:教室|实验室|实训室|机房|阶梯|报告厅|主[A-Za-z]?\d{2,4}|教[A-Za-z]?\d{2,4}|[A-Za-z]\d{3,4}|\d{3,4}室|操场|体育馆)',
+    r'(?:教室|实验室|实训室|机房|阶梯|报告厅|[\u4e00-\u9fa5A-Za-z]{1,6}[A-Za-z]?-?\d{3,4}[A-Za-z室号]?|[A-Za-z]-?\d{3,4}[A-Za-z]?|\d{3,4}室|操场|体育馆)',
   );
 
   static ScheduleGridGeometry? detectGeometry({
